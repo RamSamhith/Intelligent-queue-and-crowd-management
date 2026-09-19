@@ -29,6 +29,7 @@ class APIConfig:
         api_prefix: Prefix for versioned endpoints (e.g. "/api/v1").
         debug: Enable FastAPI debug mode and verbose error responses.
         persistence: Configuration for database and storage persistence.
+        frame_jpeg_quality: Quality factor for /api/v1/frame JPEG encoding (1-100).
     """
 
     host: str = field(
@@ -44,3 +45,6 @@ class APIConfig:
         in ("1", "true", "yes")
     )
     persistence: PersistenceConfig = field(default_factory=PersistenceConfig)
+    frame_jpeg_quality: int = field(
+        default_factory=lambda: int(os.environ.get("VISIONQUEUE_FRAME_JPEG_QUALITY", "80"))
+    )

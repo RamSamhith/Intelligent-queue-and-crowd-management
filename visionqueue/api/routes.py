@@ -10,7 +10,7 @@ import asyncio
 import logging
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
 
 from visionqueue.api.dependencies import get_cv_service, get_persistence_repository
 from visionqueue.api.schemas import (
@@ -270,6 +270,58 @@ async def tracks(
             detail="CV pipeline has not produced state yet. Start the pipeline first.",
         )
     return service.get_latest_tracks()
+
+
+# ------------------------------------------------------------------
+# GET /api/v1/frame
+# ------------------------------------------------------------------
+
+@api_router.get(
+    "/frame",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"image/jpeg": {}},
+            "description": "Latest camera frame as JPEG",
+        },
+        503: {"model": ErrorResponse, "description": "No usable camera frame available"},
+    },
+    summary="Latest camera frame",
+    description="Returns the latest un-inferred camera frame as a JPEG image directly from the camera source.",
+)
+async def frame(
+    service: CVService = Depends(get_cv_service),
+) -> Response:
+    if not service.is_running:
+        raise HTTPException(
+            status_code=503,
+            detail="CV pipeline is not running. Start the pipeline first.",
+        )
+    camera = getattr(service.pipeline, "camera", None)
+    if camera is None or (hasattr(camera, "is_running") and not camera.is_running):
+        raise HTTPException(
+            status_code=503,
+            detail="Camera source is offline or unavailable.",
+        )
+
+    encoded = await asyncio.to_thread(service.get_latest_frame_jpeg)
+    if encoded is None:
+        raise HTTPException(
+            status_code=503,
+            detail="No usable camera frame available.",
+        )
+
+    return Response(
+        content=encoded.jpeg_bytes,
+        media_type="image/jpeg",
+        headers={
+            "X-Frame-Id": str(encoded.frame_id),
+            "X-Capture-Timestamp": f"{encoded.timestamp:.6f}",
+            "X-Frame-Width": str(encoded.width),
+            "X-Frame-Height": str(encoded.height),
+            "Cache-Control": "no-store, must-revalidate",
+        },
+    )
 
 
 # ------------------------------------------------------------------

@@ -31,6 +31,8 @@ from visionqueue.persistence.models import (
     CameraRecord, SessionCreateRecord, SessionCloseRecord, MeasurementRecord,
     EventRecord, AlertRecord, AlertClearRecord, Ack
 )
+from visionqueue.camera.types import FrameData
+from visionqueue.api.encoder import EncodedFrame, FrameEncoder
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +55,7 @@ class CVService:
         self._lifecycle_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._running = False
+        self._frame_encoder: Optional[FrameEncoder] = None
         
         # Persistence state
         self._writer: Optional[PersistenceWriter] = None
@@ -92,6 +95,33 @@ class CVService:
     def get_latest_tracks(self) -> List[Dict]:
         with self._state_lock:
             return list(self._latest_tracks)
+
+    def get_latest_frame(self) -> Optional[FrameData]:
+        """Retrieve the newest raw FrameData directly from the camera without blocking."""
+        if not self._running:
+            return None
+        camera = getattr(self._pipeline, "camera", None)
+        if camera is None:
+            return None
+        if hasattr(camera, "is_running") and not camera.is_running:
+            return None
+        return camera.get_latest_frame(wait_new=False)
+
+    def get_latest_frame_jpeg(self) -> Optional[EncodedFrame]:
+        """Retrieve the newest camera frame encoded as JPEG without blocking CV inference."""
+        if not self._running:
+            return None
+        camera = getattr(self._pipeline, "camera", None)
+        if camera is None:
+            return None
+        if hasattr(camera, "is_running") and not camera.is_running:
+            return None
+        frame_data = camera.get_latest_frame(wait_new=False)
+        if frame_data is None or getattr(frame_data, "frame", None) is None:
+            return None
+        if self._frame_encoder is None or self._frame_encoder._closed:
+            self._frame_encoder = FrameEncoder()
+        return self._frame_encoder.get_or_encode(frame_data)
 
     def get_diagnostics(self) -> Dict[str, Any]:
         """Return genuine health and runtime diagnostics."""
@@ -194,6 +224,9 @@ class CVService:
             self._thread = None
 
         with self._lifecycle_lock:
+            if self._frame_encoder is not None:
+                self._frame_encoder.stop()
+                self._frame_encoder = None
             self._pipeline.stop()
             if self._pipeline.last_state is not None:
                 with self._state_lock:
