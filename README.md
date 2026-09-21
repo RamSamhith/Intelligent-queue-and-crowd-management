@@ -1,119 +1,411 @@
-# VisionQueue — Intelligent Queue & Crowd Management System
+# VisionQueue
 
-**Computer Vision Subsystem (`v1.0.0`)**  
-**Engineering Owner:** Ram Samhith — Computer Vision & System Integration
+Local-first, single-camera intelligent queue and crowd management system using real-time computer vision. Detects people with YOLO26m, tracks them with ByteTrack, and provides live occupancy, queue, crowd, and alert analytics through a REST/WebSocket API and React dashboard.
 
----
+## What VisionQueue Does
 
-## Overview
+- Real-time person detection using YOLO26m (ONNX Runtime, GPU-accelerated with CPU fallback)
+- Multi-object tracking via ByteTrack with Kalman filter state estimation
+- Detection quality filtering to reject false positives (tiny edge-clipped low-confidence detections)
+- Instantaneous validated people count (`counts.current`)
+- Cumulative distinct track instances (`counts.track_instances`) — diagnostic, not unique humans
+- Entry/exit counting via virtual line crossings
+- Peak occupancy tracking
+- Debounced crowd state classification (LOW / MODERATE / HIGH / CRITICAL)
+- Automated alert engine with severity-based notifications
+- Session persistence to SQLite with WAL mode and foreign key enforcement
+- Process ownership protection (prevents two live instances from sharing the same camera/database)
+- Stale session reconciliation on startup (reclaims sessions left by crashed processes)
+- Live dashboard with Canvas-based camera/track rendering
+- Browser audio alert notifications via Web Audio API
+- History viewer with measurement charts and event logs
 
-VisionQueue is a real-time, edge-optimized Computer Vision system for intelligent queue monitoring and crowd analytics. It performs deep learning person detection, temporal multi-object tracking, whole-frame and ROI counting, line-crossing flow measurement, crowd density classification, and automated operational alerting.
+## Why VisionQueue Exists
 
----
+Physical spaces — lobbies, retail stores, transit hubs, event venues — need real-time visibility into queue length, crowd density, and occupancy. VisionQueue provides this from a single camera without cloud inference, keeping all processing local for latency, privacy, and cost reasons.
 
-## Architecture Flow
+## Architecture
 
 ```
-Camera Source ──► YOLO26m (ONNX CUDA) ──► Custom ByteTrack ──► Headcount & Crossing
-                                                                        │
-LiveState (JSON) ◄── Reliability Watchdog ◄── Alert Engine ◄── Crowd Analytics
+Camera / Video Source
+      |
+  Capture (OpenCV)
+      |
+  Preprocessing (letterbox, normalize)
+      |
+  YOLO26m Detection (ONNX Runtime)
+      |
+  Detection Quality Filter
+      |
+  ByteTrack (Kalman filter + IoU matching)
+      |
+  Occupancy / Counting / Line Crossing
+      |
+  Crowd Analytics / Scene Analysis
+      |
+  Reliability Watchdog / Alert Engine
+      |
+  LiveState
+      |
+  FastAPI REST + WebSocket
+      |
+  SQLite Persistence (WAL + FK enforcement)
+      |
+  React Frontend (Canvas rendering + Web Audio)
 ```
 
----
+## Technology Stack
+
+**Backend:**
+- Python 3.11+
+- FastAPI + Uvicorn
+- OpenCV (camera capture, image processing)
+- ONNX Runtime (YOLO26m inference, GPU via CUDA or CPU fallback)
+- ByteTrack (multi-object tracking with Kalman filtering)
+- SQLite (WAL mode, foreign key enforcement)
+- NumPy, SciPy
+
+**Frontend:**
+- React 18 + TypeScript
+- Vite 6 (dev server, build, proxy)
+- Tailwind CSS v4
+- Zustand (client state)
+- TanStack Query (server state, history queries)
+- Native WebSocket (live telemetry, track streaming)
+- Canvas API (camera frame + track rendering)
+- Web Audio API (alert notification sounds)
+
+**Models:**
+- `models/yolo26m.onnx` — default YOLO26m (COCO baseline)
+- `models/yolo26m_crowd.onnx` — alternative crowd-optimized variant
+- `models/face_detection_yunet_2023mar.onnx` — face presence detection (optional)
+
+## Requirements
+
+- Python 3.11 or 3.12
+- Node.js 18+ and npm
+- Windows 10/11 (primary platform)
+- NVIDIA GPU with up-to-date driver recommended for GPU-accelerated inference
+- CPU fallback is supported (slower)
+- A webcam (index 0), video file, or RTSP stream as camera source
 
 ## Installation
 
-**Prerequisites**
-- Python 3.11 or 3.12 (3.11 recommended for the currently validated matrix)
-- Windows 10/11 with an NVIDIA GPU and an up-to-date NVIDIA driver
-  (Driver ≥ 525 recommended; CUDA 12.x runtime is supplied by the torch wheel
-  — **the full CUDA Toolkit is not required**)
+### Backend
 
-**Step 1 — Create a virtual environment and install PyTorch (CUDA 12.8 build)**
+```powershell
+git clone https://github.com/RamSamhith/intelligent-queue-and-crowd-management.git
+cd intelligent-queue-and-crowd-management
 
-```bash
 python -m venv .venv
-.venv\Scripts\python -m pip install --upgrade pip
-
-# torch MUST come from the PyTorch CUDA wheel index.
-# PyPI's default torch is CPU-only and will not enable CUDAExecutionProvider.
-.venv\Scripts\python -m pip install torch==2.11.0+cu128 \
-    --index-url https://download.pytorch.org/whl/cu128
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
 
-**Step 2 — Install the remaining VisionQueue dependencies**
+**CPU-only machines:** The default `requirements.txt` installs `onnxruntime-gpu` with CUDA support. If you do not have an NVIDIA GPU, edit `requirements.txt` and replace:
 
-```bash
-.venv\Scripts\python -m pip install -r requirements.txt
+```
+onnxruntime-gpu[cuda,cudnn]>=1.29.0,<2.0.0
 ```
 
-**Step 3 — Verify the CUDA environment**
+with:
 
-```bash
-.venv\Scripts\python -c "import onnxruntime as ort; print(ort.get_available_providers())"
+```
+onnxruntime>=1.29.0,<2.0.0
 ```
 
-Expected output:
-```
-['TensorrtExecutionProvider', 'CUDAExecutionProvider', 'CPUExecutionProvider']
-```
+Then run `pip install -r requirements.txt`.
 
-If `CUDAExecutionProvider` is missing from the list, the torch CUDA wheel
-did not install correctly — re-run Step 1 from the PyTorch CUDA index.
+### Frontend
 
----
-
-## 5-Minute Developer Quickstart
-
-```python
-import time
-from visionqueue.pipeline import CVPipeline, CVPipelineConfig
-from visionqueue.camera.types import CameraConfig
-from visionqueue.analytics.types import AnalyticsConfig
-
-# 1. Configure the pipeline (V1 Default: Whole-Frame Counting)
-config = CVPipelineConfig(
-    camera=CameraConfig(source=0),                # 0 for webcam, or "rtsp://..."
-    analytics=AnalyticsConfig(capacity=20),       # Maximum venue capacity
-    enable_roi=False,                             # Whole frame is active area
-)
-
-# 2. Initialize and run
-pipeline = CVPipeline(config=config)
-pipeline.start()
-
-try:
-    while True:
-        # Step executes acquisition, inference, tracking, counting & analytics
-        state = pipeline.step(timeout=1.0)
-        
-        # 100% JSON-serializable LiveState dictionary
-        payload = state.to_dict()
-        
-        print(f"[{payload['system_state']}] People: {payload['counts']['current']} | "
-              f"Occupancy: {payload['occupancy']['percent']}% | "
-              f"Crowd: {payload['crowd']['level']} | "
-              f"FPS: {payload['performance']['processing_fps']:.1f}")
-        
-        time.sleep(0.01)
-finally:
-    pipeline.stop()
+```powershell
+cd frontend
+npm install
 ```
 
----
+## Model Setup
 
-## Verification & Testing
+Models are included in the repository under `models/`:
 
-To run the complete test suite (436 tests):
+| File | Purpose |
+|------|---------|
+| `models/yolo26m.onnx` | Default YOLO26m person detector |
+| `models/yolo26m_crowd.onnx` | Alternative crowd-optimized variant |
+| `models/face_detection_yunet_2023mar.onnx` | Face presence detection |
 
-```bash
-pytest -v
+The default model path is `models/yolo26m.onnx`. Override with `--model` or the `VISIONQUEUE_DETECTOR_MODEL_PATH` environment variable.
+
+## Running
+
+### Backend
+
+From the project root:
+
+```powershell
+python run.py
 ```
 
----
+**CLI arguments:**
 
-## Documentation
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `--source` | `0` | Camera index (e.g. `0`), video file path, or stream URL |
+| `--model` | `models/yolo26m.onnx` | ONNX model path |
+| `--confidence` | `0.25` | Person detection confidence threshold |
+| `--capacity` | None | Manual venue capacity for occupancy % |
+| `--db-path` | `data/visionqueue.db` | SQLite database path |
+| `--no-api` | False | Disable FastAPI backend (display only) |
+| `--api-host` | `127.0.0.1` | FastAPI bind host |
+| `--api-port` | `8000` | FastAPI bind port |
+| `--headless` | False | Run without OpenCV window |
+| `--window` | `VisionQueue Live` | OpenCV window title |
+| `--width` | `1024` | Display width |
+| `--height` | `768` | Display height |
 
-For the complete public integration contract, schema specification, WebSocket guidelines, database persistence rules, and model manifests, refer to:
+Examples:
 
-👉 **[docs/CV_HANDOFF.md](docs/CV_HANDOFF.md)**
+```powershell
+python run.py                                    # Webcam, default model
+python run.py --source video.mp4                 # Video file
+python run.py --source rtsp://... --headless     # RTSP stream, no display
+python run.py --model models/yolo26m_crowd.onnx  # Crowd model
+python run.py --no-api --headless                # Headless, API disabled
+```
+
+### Frontend
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open `http://localhost:5173` in a browser. The dev server proxies API and WebSocket requests to the backend at `http://127.0.0.1:8000`.
+
+## Configuration
+
+VisionQueue is configured through CLI arguments and the `CVPipelineConfig` dataclass. Key configurable values:
+
+- **Camera source:** `--source` (webcam index, file path, or RTSP URL)
+- **Detection model:** `--model` or `VISIONQUEUE_DETECTOR_MODEL_PATH` env var
+- **Confidence threshold:** `--confidence` (default 0.25)
+- **Venue capacity:** `--capacity` (enables occupancy percentage)
+- **Database path:** `--db-path`
+- **API host/port:** `--api-host`, `--api-port`
+
+No environment variables are required for basic operation.
+
+## Features
+
+### Detection and Tracking
+- YOLO26m person detection via ONNX Runtime
+- ByteTrack multi-object tracking with Kalman filter
+- Detection quality filter (rejects tiny edge-clipped low-confidence false positives)
+- GPU acceleration with automatic CPU fallback
+
+### Counting and Analytics
+- Instantaneous people count (validated detections)
+- Track instance count (cumulative ByteTrack IDs, diagnostic)
+- Entry/exit counting via virtual line crossings
+- Peak occupancy tracking
+- Crowd state classification (LOW / MODERATE / HIGH / CRITICAL) with debouncing
+- Scene analysis for calibrated capacity estimation
+
+### Alerts
+- Configurable alert rules with debounce and clear timers
+- Critical occupancy alerts
+- Camera detection failure alerts
+- Browser audio notification sounds (Web Audio API)
+- Sound preference persists across sessions
+- No sound on initial active alert; sounds on new alerts after clearing
+
+### Persistence
+- SQLite with WAL mode for concurrent read/write
+- Foreign key enforcement
+- Session lifecycle tracking (RUNNING / STOPPED / FAILED)
+- Measurement history with configurable intervals
+- Event logging (entries, exits, crowd level changes, state transitions)
+- Alert history
+- Process ownership protection (prevents dual-process camera conflicts)
+- Stale session reconciliation (reclaims crashed process sessions)
+
+### Frontend Dashboard
+- Real-time camera view with Canvas-based track overlay
+- Live occupancy, crowd, and alert displays
+- History view with measurement charts
+- Diagnostics drawer (model, provider, GPU status)
+- Keyboard shortcuts (D = diagnostics, M = mute alerts, O = occupancy)
+- Dark/light theme toggle
+- Accessible announcements for screen readers
+
+## API Endpoints
+
+### Health
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/health` | Liveness check |
+| GET | `/health/ready` | Pipeline readiness (returns 503 if not ready) |
+
+### Live State
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/status` | Pipeline and system status |
+| GET | `/api/v1/live` | Complete current LiveState |
+| GET | `/api/v1/frame` | Latest camera frame as JPEG |
+| GET | `/api/v1/counts` | Current counting data |
+| GET | `/api/v1/occupancy` | Current occupancy data |
+| GET | `/api/v1/crowd` | Crowd analytics |
+| GET | `/api/v1/alerts` | Active alerts |
+| GET | `/api/v1/tracks` | Currently active tracks |
+
+### Pipeline Control
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/v1/pipeline/start` | Start the CV pipeline |
+| POST | `/api/v1/pipeline/stop` | Stop the CV pipeline |
+| POST | `/api/v1/pipeline/reset` | Reset session state |
+
+### History
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/sessions` | List sessions |
+| GET | `/api/v1/sessions/{session_id}` | Get session details |
+| GET | `/api/v1/history?session_id=...` | Measurement history |
+| GET | `/api/v1/history/events?session_id=...` | Event history |
+| GET | `/api/v1/history/alerts?session_id=...` | Alert history |
+
+### WebSocket
+
+| Path | Description |
+|------|-------------|
+| `/ws/live` | LiveState streaming (~25 Hz) |
+| `/ws/tracks` | Track data streaming (~25 Hz) |
+| `/api/v1/ws/live` | LiveState streaming (API prefix) |
+| `/api/v1/ws/tracks` | Track data streaming (API prefix) |
+
+## Testing
+
+### Backend
+
+```powershell
+python -m pytest -q
+```
+
+### Frontend
+
+```powershell
+cd frontend
+npm test          # Single run (vitest run)
+npm run test:watch  # Watch mode
+```
+
+### Frontend Build
+
+```powershell
+cd frontend
+npm run build     # tsc && vite build
+```
+
+## Project Structure
+
+```
+intelligent-queue-and-crowd-management/
+├── run.py                          # Application launcher
+├── requirements.txt                # Python dependencies
+├── models/                         # ONNX model files
+│   ├── yolo26m.onnx               # Default person detector
+│   ├── yolo26m_crowd.onnx         # Crowd-optimized variant
+│   └── face_detection_yunet_2023mar.onnx
+├── visionqueue/                    # Backend Python package
+│   ├── api/                        # FastAPI REST + WebSocket
+│   ├── camera/                     # Camera capture (OpenCV)
+│   ├── detection/                  # YOLO26m detector + quality filter
+│   ├── tracking/                   # ByteTrack + Kalman filter
+│   ├── counting/                   # Occupancy, line crossing, sessions
+│   ├── analytics/                  # Crowd + scene analytics
+│   ├── alerts/                     # Alert engine + debouncer
+│   ├── reliability/                # System health watchdog
+│   ├── roi/                        # Region of interest
+│   ├── persistence/                # SQLite database + repository
+│   ├── evaluation/                 # Evaluation framework
+│   └── viewer/                     # OpenCV operator display
+├── frontend/                       # React + TypeScript dashboard
+│   ├── src/
+│   │   ├── app/                    # App shell + entry point
+│   │   ├── components/             # UI components
+│   │   ├── hooks/                  # React hooks
+│   │   ├── queries/                # TanStack Query definitions
+│   │   ├── rendering/              # Canvas rendering engine
+│   │   ├── state/                  # Zustand stores + logic
+│   │   ├── transport/              # WebSocket + frame polling
+│   │   ├── types/                  # TypeScript contracts
+│   │   └── styles/                 # Tailwind CSS
+│   ├── tests/                      # Frontend test suite
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── tsconfig.json
+├── tests/                          # Backend test suite
+├── docs/                           # Project documentation
+└── scratch/                        # Development tools (not for production)
+```
+
+## Privacy
+
+VisionQueue processes all video locally. No frames, detections, or analytics are sent to external servers. The system uses anonymous track IDs — no biometric identification, face recognition, or personal data is collected. The SQLite database remains on the local machine.
+
+## Limitations
+
+- **Single camera (V1):** Multi-camera support is not yet implemented.
+- **Camera angle and lighting:** Detection accuracy depends on camera placement, lighting conditions, and occlusion.
+- **Dense crowds:** Performance degrades in very dense crowds where people heavily overlap.
+- **Detector errors:** The YOLO26m model may produce false positives or missed detections in uncommon scenarios.
+- **Tracking errors:** ByteTrack may switch IDs when people cross or occlude each other.
+- **Line crossing configuration:** Virtual line placement is fixed at pipeline configuration time.
+- **CPU performance:** GPU acceleration is recommended for real-time performance; CPU inference is significantly slower.
+- **Browser audio:** Some browsers block auto-playing audio. The alert sound may require user interaction before first play.
+
+## Troubleshooting
+
+**Backend port unavailable:**
+Change the port with `--api-port 8001`.
+
+**Frontend proxy ECONNREFUSED:**
+Ensure the backend is running on `http://127.0.0.1:8000` before starting the frontend dev server.
+
+**Python environment issues:**
+Ensure you are using Python 3.11+ and have activated the virtual environment.
+
+**Model not found:**
+Verify `models/yolo26m.onnx` exists. The model files are included in the repository (tracked via Git LFS).
+
+**CUDA unavailable:**
+If `CUDAExecutionProvider` is missing from ONNX Runtime providers, verify your NVIDIA driver and CUDA installation. The system falls back to CPU automatically.
+
+**Camera unavailable:**
+Check that the camera is not in use by another application. For USB cameras, try `--source 1` or higher index.
+
+**Another process owns camera/database:**
+VisionQueue enforces single-process ownership per camera/database. Stop any other VisionQueue instance using the same database, or use a different `--db-path`.
+
+**Browser audio blocked:**
+Click anywhere on the page to enable audio context, then alert sounds will play.
+
+## License
+
+See repository for license information.
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make changes with tests
+4. Run `python -m pytest -q` (backend) and `cd frontend && npm test` (frontend)
+5. Submit a pull request
+
+## Current Status
+
+V1.0.0 — Core pipeline operational: detection, tracking, counting, crowd analytics, alerts, persistence, REST/WebSocket API, and React frontend dashboard.

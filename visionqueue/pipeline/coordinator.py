@@ -22,6 +22,7 @@ from visionqueue.counting.occupancy import OccupancyCounter
 from visionqueue.counting.session import SessionCounter
 from visionqueue.detection.detector import PersonDetector
 from visionqueue.detection.face_detector import FaceDetector
+from visionqueue.detection.quality_filter import DetectionQualityFilter
 from visionqueue.pipeline.types import CVPipelineConfig, LiveState
 from visionqueue.reliability.manager import ReliabilityManager
 from visionqueue.roi.roi import ROIFilter, validate_roi
@@ -35,7 +36,7 @@ class CVPipeline:
 
     Responsibilities:
     - Coordinates frame acquisition from CameraSource.
-    - Runs YOLO26n person detection and optional YuNet face detection.
+    - Runs YOLO26m person detection and optional YuNet face detection.
     - Bridges detections into ByteTrack.
     - Computes in-ROI occupancy, line crossings, and session-unique counts.
     - Evaluates crowd analytics (percentages, tiers, debouncing, trend).
@@ -70,6 +71,7 @@ class CVPipeline:
 
         # 3. Tracking & Spatial
         self._tracking_adapter = DetectionTrackingAdapter(config=self._config.tracker)
+        self._quality_filter = DetectionQualityFilter(self._config.detection_quality)
 
         init_frame_w = self._config.camera.width or 4096
         init_frame_h = self._config.camera.height or 4096
@@ -89,6 +91,7 @@ class CVPipeline:
         self._occupancy_counter = OccupancyCounter(
             roi_or_filter=self._roi_filter,
             enable_roi=self._config.enable_roi,
+            min_hits=self._config.min_hits,
         )
         self._session_counter = SessionCounter()
         self._line_crossing_counter: Optional[LineCrossingCounter] = (
@@ -109,6 +112,7 @@ class CVPipeline:
             self._queue_counter = OccupancyCounter(
                 roi_or_filter=self._queue_roi_filter,
                 enable_roi=True,
+                min_hits=self._config.min_hits,
             )
 
         # 5. Analytics, Scene Intelligence & Alerts
@@ -305,6 +309,7 @@ class CVPipeline:
         self._ensure_models_loaded()
         assert self._detector is not None
 
+        t_stage = time.perf_counter()
         detection_ok = True
         detections = []
         infer_ms = 0.0
@@ -313,6 +318,12 @@ class CVPipeline:
         except Exception as e:
             logger.error("PersonDetector inference failed: %s", e)
             detection_ok = False
+        detect_total_ms = (time.perf_counter() - t_stage) * 1000.0
+
+        # 1b. Quality filter: reject weak edge-clipped small detections
+        detections = self._quality_filter.filter(
+            detections, frame_data.width, frame_data.height,
+        )
 
         # 2. Optional Face Detection (cadence controlled)
         faces_count = 0
@@ -327,6 +338,7 @@ class CVPipeline:
                     face_ok = False
 
         # 3. Tracking
+        t_stage = time.perf_counter()
         tracking_ok = True
         tracks = []
         try:
@@ -334,8 +346,10 @@ class CVPipeline:
         except Exception as e:
             logger.error("Tracking adapter update failed: %s", e)
             tracking_ok = False
+        tracking_ms = (time.perf_counter() - t_stage) * 1000.0
 
         # 4. Counting
+        t_stage = time.perf_counter()
         current_occ = self._occupancy_counter.update(tracks, self._frame_sequence, now)
         session_occ = self._session_counter.update(tracks)
         crossing_events = []
@@ -351,6 +365,7 @@ class CVPipeline:
         # 4b. Queue-specific occupancy (count people inside the configured queue ROI)
         queue_occ_state = self._queue_counter.update(tracks, self._frame_sequence, now) if self._queue_counter else None
         queue_people = queue_occ_state.current_count if queue_occ_state else 0
+        counting_ms = (time.perf_counter() - t_stage) * 1000.0
 
         # 5. Scene Intelligence & Capacity Analysis
         scene_analysis_state = self._scene_analyzer.analyze(
@@ -390,11 +405,13 @@ class CVPipeline:
         )
 
         # 7. Occupancy & Crowd Analytics
+        t_stage = time.perf_counter()
         analytics_state = self._analytics_engine.update(
             current_count=effective_count,
             frame_id=self._frame_sequence,
             timestamp=now,
         )
+        analytics_ms = (time.perf_counter() - t_stage) * 1000.0
 
         # 8. P0 Alert Engine
         active_alerts_events = self._alert_engine.update(
@@ -456,6 +473,38 @@ class CVPipeline:
                 "cumulative_track_instances": session_occ.cumulative_track_instances,
                 "approximate_unique_count": session_occ.approximate_unique_count,
                 "unique_session_approx": session_occ.approximate_unique_count,
+            },
+            # ── Per-stage timing (Phase 1 instrumentation) ──
+            "timing": {
+                "detect_total_ms": round(detect_total_ms, 2),
+                "infer_ms": round(infer_ms, 2),
+                "tracking_ms": round(tracking_ms, 2),
+                "counting_ms": round(counting_ms, 2),
+                "analytics_ms": round(analytics_ms, 2),
+                "loop_total_ms": round(loop_latency_ms, 2),
+            },
+            # ── Forensic snapshot (Phase 1 instrumentation) ──
+            "forensic": {
+                "system_state": rel_state.system_state.value,
+                "is_frozen": rel_state.is_frozen,
+                "effective_count": effective_count,
+                "occupancy_count": current_occ.current_count,
+                "occupancy_track_ids": current_occ.active_track_ids,
+                "peak_count": analytics_state.peak_count if analytics_state else 0,
+                "peak_timestamp": analytics_state.peak_timestamp if analytics_state else None,
+                "track_details": [
+                    {
+                        "track_id": t.track_id,
+                        "bbox": [round(float(c), 2) for c in t.tlbr],
+                        "confidence": round(float(t.score), 4),
+                        "state": t.state.name,
+                        "age": t.age,
+                        "hit_streak": t.hit_streak,
+                        "start_frame": t.start_frame,
+                        "end_frame": t.end_frame,
+                    }
+                    for t in self._tracking_adapter.tracker.tracked_tracks
+                ],
             },
         }
 

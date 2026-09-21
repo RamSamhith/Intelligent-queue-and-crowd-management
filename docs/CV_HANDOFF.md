@@ -298,8 +298,8 @@ Configuration is strictly divided into 4 operational tiers:
 +-------------------------------------------------------------------------+
 | STARTUP CONFIG (Specified in CVPipelineConfig at instantiation)         |
 | - camera.source (Device index / RTSP URL / Video file path)             |
-| - detector.model_path (Default: "models/yolo26m_crowd.onnx")             |
-|   Rollback baseline: "models/yolo26m.onnx"                              |
+| - detector.model_path (Default: "models/yolo26m.onnx")                    |
+|   Rollback baseline: "models/yolo26m_crowd.onnx"                          |
 |   Env Var Override: VISIONQUEUE_DETECTOR_MODEL_PATH                     |
 | - detector.confidence_threshold (Default: 0.25)                         |
 | - enable_roi (Default: False for V1 Whole-Frame counting)               |
@@ -461,8 +461,8 @@ BACKEND & INTEGRATION (Verified & Hardened):
 
 | Artifact Name | Role | Family | Format | Dimensions | Size | Empirical Evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `models/yolo26m_crowd.onnx` | **Default Production Model** | YOLO26m CrowdHuman-Trained | ONNX | $640 \times 640$ | $81.96\text{ MB}$ | Recall: 78.54% (vs 28.87%), Occluded Recall: 67.17% (vs 7.67%), F1: 83.32% (vs 44.09%), MAE: 6.59 (vs 38.34) |
-| `models/yolo26m.onnx` | **Rollback Baseline Model** | YOLO26m COCO | ONNX | $640 \times 640$ | $81.96\text{ MB}$ | General-purpose person detection baseline |
+| `models/yolo26m.onnx` | **Default Production Model** | YOLO26m COCO | ONNX | $640 \times 640$ | $81.96\text{ MB}$ | General-purpose person detection baseline |
+| `models/yolo26m_crowd.onnx` | **Rollback Alternative Model** | YOLO26m CrowdHuman-Trained | ONNX | $640 \times 640$ | $81.96\text{ MB}$ | Recall: 78.54% (vs 28.87%), Occluded Recall: 67.17% (vs 7.67%), F1: 83.32% (vs 44.09%), MAE: 6.59 (vs 38.34) |
 | `models/yolo26n.onnx` | Low-Power / Embedded | YOLO26n (Nano) | ONNX | $640 \times 640$ | $9.94\text{ MB}$ | Lightweight edge device testing |
 | `models/face_detection_yunet_2023mar.onnx` | Optional Presence | YuNet | ONNX | Dynamic | $232.58\text{ KB}$ | Transient presence detection (non-biometric) |
 

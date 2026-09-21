@@ -16,6 +16,7 @@ describe('App keyboard shortcuts', () => {
       isDiagnosticsOpen: false,
       isFullscreen: false,
       isAlertMuted: false,
+      isOverlayVisible: true,
       selectedTrackId: null,
     });
   });
@@ -54,5 +55,23 @@ describe('App keyboard shortcuts', () => {
 
     fireEvent.keyDown(window, { key: 'm' });
     expect(useUiStore.getState().isAlertMuted).toBe(false);
+  });
+
+  it('toggles overlay visibility on pressing "o" key', () => {
+    render(
+      React.createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        React.createElement(App)
+      )
+    );
+
+    expect(useUiStore.getState().isOverlayVisible).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'o' });
+    expect(useUiStore.getState().isOverlayVisible).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'o' });
+    expect(useUiStore.getState().isOverlayVisible).toBe(true);
   });
 });

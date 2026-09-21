@@ -54,7 +54,7 @@ Readiness check indicating whether the CV pipeline is running and has produced u
   "detail": "Pipeline is operational and emitting state",
   "pipeline_running": true,
   "has_state": true,
-  "active_model": "yolo26m_crowd.onnx",
+  "active_model": "yolo26m.onnx",
   "execution_provider": "CUDAExecutionProvider",
   "is_gpu": true,
   "persistence_healthy": true
@@ -96,7 +96,7 @@ Returns high-level pipeline operational health, camera connection status, vision
     "face_detection": "OK",
     "tracking": "OK"
   },
-  "active_model": "yolo26m_crowd.onnx",
+  "active_model": "yolo26m.onnx",
   "execution_provider": "CUDAExecutionProvider",
   "is_gpu": true,
   "persistence_healthy": true,

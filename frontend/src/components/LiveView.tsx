@@ -21,10 +21,15 @@ import { useSemanticState, semanticStore } from '../state/semanticStore';
 import { useUiStore } from '../state/uiStore';
 import { FreshnessIndicator } from './FreshnessIndicator';
 import { AlertRail } from './AlertRail';
+import { CapacityAlertBanner } from './CapacityAlertBanner';
 import { TelemetryRail } from './TelemetryRail';
 import { DiagnosticsDrawer } from './DiagnosticsDrawer';
+import { CameraStateOverlay } from './CameraStateOverlay';
+import { useAlertSound } from '../hooks/useAlertSound';
 
 export const LiveView: React.FC = () => {
+  useAlertSound();
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const obsCanvasRef = useRef<ObservationCanvas | null>(null);
   const framePollerRef = useRef<FramePoller | null>(null);
@@ -32,7 +37,7 @@ export const LiveView: React.FC = () => {
   const liveSocketRef = useRef<LiveSocket | null>(null);
 
   const semanticState = useSemanticState();
-  const { selectedTrackId, setSelectedTrackId } = useUiStore();
+  const { selectedTrackId, setSelectedTrackId, isOverlayVisible } = useUiStore();
 
   const wsLiveConnectedRef = useRef<boolean>(false);
   const wsTracksConnectedRef = useRef<boolean>(false);
@@ -52,7 +57,7 @@ export const LiveView: React.FC = () => {
         const ageText = Number.isFinite(frameAge)
           ? `image ${frameAge.toFixed(1)} seconds old`
           : 'camera feed unavailable';
-        canvasRef.current.setAttribute('aria-label', `${count} people, ${stateStr}, ${ageText}`);
+        canvasRef.current.setAttribute('aria-label', `${count} ${count === 1 ? 'person' : 'people'}, ${stateStr}, ${ageText}`);
       }
     },
     []
@@ -152,19 +157,38 @@ export const LiveView: React.FC = () => {
     }
   }, [selectedTrackId]);
 
+  // Sync overlay visibility from UI store to Canvas
+  useEffect(() => {
+    if (obsCanvasRef.current) {
+      obsCanvasRef.current.setOverlayVisible(isOverlayVisible);
+    }
+  }, [isOverlayVisible]);
+
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[#121110] relative overflow-hidden">
-      {/* Active Alert Banners */}
+    <div
+      className="flex-1 flex flex-col min-h-0 relative overflow-hidden"
+      style={{ backgroundColor: 'var(--color-bg)' }}
+    >
+      {/* Active Alert Banners (backend) + local capacity alert */}
       {semanticState && <AlertRail alerts={semanticState.alerts} />}
+      <CapacityAlertBanner />
 
       {/* Quiet transport disconnection strip — only shown when backend is known-live but WS dropped */}
       {semanticState && (!wsLiveConnected || !wsTracksConnected) && (
         <div
-          className="px-4 py-1 flex items-center space-x-2 bg-[#1E1D1B] border-b border-[#D9A441]/30 text-[#D9A441] text-[11px] font-mono"
+          className="px-4 py-1 flex items-center space-x-2 text-[11px] font-mono"
+          style={{
+            backgroundColor: 'var(--color-surface-raised)',
+            borderBottom: '1px solid color-mix(in srgb, var(--color-observation) 30%, transparent)',
+            color: 'var(--color-observation)',
+          }}
           role="status"
           aria-live="polite"
         >
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#D9A441] animate-pulse" />
+          <span
+            className="inline-block w-1.5 h-1.5 rounded-full animate-pulse"
+            style={{ backgroundColor: 'var(--color-observation)' }}
+          />
           <span>
             {!wsLiveConnected && !wsTracksConnected
               ? 'Live state + track overlay disconnected — reconnecting…'
@@ -178,32 +202,60 @@ export const LiveView: React.FC = () => {
       {/* Main split: Camera Dominant (75-80%) + Precision Telemetry Rail */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 relative">
         {/* Dominant Observation View (Camera dominant) */}
-        <main className="flex-1 flex flex-col min-h-0 relative bg-[#121110] p-3 sm:p-4">
+        <main
+          className="flex-1 flex flex-col min-h-0 min-w-0 relative p-3 sm:p-4"
+          style={{ backgroundColor: 'var(--color-bg)' }}
+        >
           {/* Observation View Status Bar */}
           <div className="flex items-center justify-between pb-2 sm:pb-3 select-none">
             <div className="flex items-center space-x-2.5">
-              <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#8BA888] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#8BA888]" />
+              <span
+                className="text-xs font-mono font-medium tracking-wider uppercase"
+                style={{ color: 'var(--color-text-secondary)' }}
+              >
+                {semanticState?.session_id
+                  ? `Session ${semanticState.session_id.slice(0, 8)}`
+                  : 'Observation'}
               </span>
-              <span className="text-xs font-mono font-medium text-[#E8E4DD] tracking-wider uppercase">
-                Observation Feed · Direct Optical Stream
+              {/* Subtle camera context: single-camera V1 source + backend camera state */}
+              <span
+                className="text-[10px] font-mono tracking-wider uppercase hidden sm:inline"
+                style={{ color: 'var(--color-text-muted)' }}
+                aria-label={`Camera 01, ${semanticState?.camera_state ?? 'unknown'}`}
+              >
+                CAM 01 · {semanticState?.camera_state ?? '—'}
               </span>
             </div>
             <FreshnessIndicator
               getEvaluation={() => obsCanvasRef.current?.getLatestEvaluation() ?? null}
               isFrozen={semanticState?.is_frozen ?? false}
+              sessionId={semanticState?.session_id}
             />
           </div>
 
           {/* Canvas Viewport (contain-fit letterboxed container) */}
-          <div className="flex-1 min-h-[300px] w-full bg-[#121110] border border-[#2A2825] rounded-md overflow-hidden relative flex items-center justify-center">
+          <div
+            className="flex-1 min-h-[300px] w-full rounded-md overflow-hidden relative flex items-center justify-center"
+            style={{
+              backgroundColor: 'var(--color-bg)',
+              border: '1px solid var(--color-border)',
+            }}
+          >
             <canvas
               ref={canvasRef}
               role="img"
               aria-label="VisionQueue Live Observation"
               className="w-full h-full block cursor-crosshair touch-none select-none"
               tabIndex={0}
+            />
+            {/* Camera state DOM overlay — sits above canvas, pointer-events disabled */}
+            <CameraStateOverlay
+              systemState={semanticState?.system_state}
+              cameraState={semanticState?.camera_state}
+              isFrozen={semanticState?.is_frozen ?? false}
+              currentTrackCount={semanticState?.counts?.current ?? 0}
+              getEvaluation={() => obsCanvasRef.current?.getLatestEvaluation() ?? null}
+              onClearSelectedTrack={() => setSelectedTrackId(null)}
             />
           </div>
         </main>

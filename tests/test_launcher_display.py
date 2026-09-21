@@ -213,7 +213,7 @@ class TestLauncherLifecycle:
 
         launcher = Launcher()
         assert launcher._source == 0
-        assert launcher._model_path == "models/yolo26m_crowd.onnx"
+        assert launcher._model_path == "models/yolo26m.onnx"
         assert launcher._confidence == 0.25
         assert launcher._headless is False
         assert launcher._started is False
@@ -300,7 +300,7 @@ class TestLauncherLifecycle:
 
         assert config is not None
         assert config.camera.source == 0
-        assert config.detector.model_path == "models/yolo26m_crowd.onnx"
+        assert config.detector.model_path == "models/yolo26m.onnx"
         assert config.detector.confidence_threshold == 0.25
         assert config.enable_roi is False
         assert config.enable_face_detection is True
@@ -333,7 +333,7 @@ class TestLauncherCliParsing:
         with patch.object(sys, "argv", ["run.py"]):
             args = run._parse_args()
             assert args.source == "0"
-            assert args.model == "models/yolo26m_crowd.onnx"
+            assert args.model == "models/yolo26m.onnx"
             assert args.confidence == 0.25
             assert args.capacity is None
             assert args.db_path == "data/visionqueue.db"
@@ -841,11 +841,11 @@ class TestLauncherConfiguration:
         assert config.enable_face_detection is True
 
     def test_yolo_model_path_unchanged(self):
-        """Production detector must remain yolo26m_crowd.onnx."""
+        """Production detector must use DEFAULT_MODEL_PATH (yolo26m.onnx)."""
         from run import Launcher
         launcher = Launcher()
         config = launcher._build_pipeline_config()
-        assert config.detector.model_path == "models/yolo26m_crowd.onnx"
+        assert config.detector.model_path == "models/yolo26m.onnx"
 
     def test_roi_disabled_by_default(self):
         """V1 whole-frame counting: ROI disabled by default."""

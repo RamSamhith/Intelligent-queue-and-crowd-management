@@ -170,20 +170,25 @@ class TestCVPipelineIntegration:
         pipeline = CVPipeline(config=pipeline_config, detector=mock_detector)
 
         # Run frames with critical crowd
+        # Frame 1-2: establish count (min_hits=2 requires 2 frames to confirm tracks)
         f1 = make_frame_data(frame_id=1, timestamp=1.0)
         pipeline.process_frame(f1, timestamp=1.0)
 
         f2 = make_frame_data(frame_id=2, timestamp=1.5)
         pipeline.process_frame(f2, timestamp=1.5)
 
-        # At t=2.5 (> 1.0s debounce past t=1.5 when CRITICAL held)
-        f3 = make_frame_data(frame_id=3, timestamp=2.5)
-        s3 = pipeline.process_frame(f3, timestamp=2.5)
+        # Frame 3: count confirmed, crowd level CRITICAL after debounce_frames
+        f3 = make_frame_data(frame_id=3, timestamp=2.0)
+        pipeline.process_frame(f3, timestamp=2.0)
 
-        assert s3.crowd["level"] == "CRITICAL"
-        assert len(s3.alerts) == 1
-        assert s3.alerts[0].type == AlertType.CRITICAL_OCCUPANCY
-        assert s3.alerts[0].status.value == "ACTIVE"
+        # Frame 4: CRITICAL held long enough for alert debounce (> 1.0s)
+        f4 = make_frame_data(frame_id=4, timestamp=3.5)
+        s4 = pipeline.process_frame(f4, timestamp=3.5)
+
+        assert s4.crowd["level"] == "CRITICAL"
+        assert len(s4.alerts) == 1
+        assert s4.alerts[0].type == AlertType.CRITICAL_OCCUPANCY
+        assert s4.alerts[0].status.value == "ACTIVE"
 
     def test_camera_failure_freezes_count_and_triggers_alert(self, pipeline_config, mock_detector):
         det = Detection(bbox=(200.0, 200.0, 250.0, 250.0), confidence=0.9, class_id=0)
@@ -267,13 +272,17 @@ class TestCVPipelineIntegration:
         )
         pipeline = CVPipeline(config=config, detector=mock_detector, face_detector=mock_face)
 
+        # Need 2 frames for min_hits=2 to confirm the track
         f1 = make_frame_data(frame_id=1, timestamp=1.0)
-        s1 = pipeline.process_frame(f1, timestamp=1.01)
+        pipeline.process_frame(f1, timestamp=1.01)
+
+        f2 = make_frame_data(frame_id=2, timestamp=1.033)
+        s2 = pipeline.process_frame(f2, timestamp=1.04)
 
         # Person counting still succeeded!
-        assert s1.counts["current"] == 1
-        assert s1.vision.face_detection == "ERROR"
-        assert s1.vision.person_detection == "OK"
+        assert s2.counts["current"] == 1
+        assert s2.vision.face_detection == "ERROR"
+        assert s2.vision.person_detection == "OK"
 
     def test_livestate_serialization_roundtrip(self, pipeline_config, mock_detector):
         pipeline = CVPipeline(config=pipeline_config, detector=mock_detector)
@@ -305,11 +314,14 @@ class TestCVPipelineIntegration:
         pipeline = CVPipeline(config=config, detector=mock_detector)
 
         f1 = make_frame_data(frame_id=1, timestamp=1.0)
-        s1 = pipeline.process_frame(f1, timestamp=1.01)
+        pipeline.process_frame(f1, timestamp=1.01)
 
-        assert s1.occupancy["capacity"] == 20
-        assert s1.occupancy["capacity_state"] == "SET"
-        assert s1.occupancy["percent"] == 5  # 1 person / 20 capacity = 5%
+        f2 = make_frame_data(frame_id=2, timestamp=1.033)
+        s2 = pipeline.process_frame(f2, timestamp=1.04)
+
+        assert s2.occupancy["capacity"] == 20
+        assert s2.occupancy["capacity_state"] == "SET"
+        assert s2.occupancy["percent"] == 5  # 1 person / 20 capacity = 5%
 
 
 def make_dummy_frame_pipeline(frame_id: int, timestamp: float) -> FrameData:

@@ -64,7 +64,7 @@ def integration_env(tmp_path):
     ]
     # Add attributes needed by CVService.get_diagnostics()
     mock_detector.config = MagicMock()
-    mock_detector.config.model_path = "models/yolo26n.onnx"
+    mock_detector.config.model_path = "models/yolo26m.onnx"
     mock_detector.active_provider = "CPUExecutionProvider"
     mock_detector.is_gpu = False
 

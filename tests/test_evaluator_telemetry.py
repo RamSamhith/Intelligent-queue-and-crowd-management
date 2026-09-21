@@ -44,14 +44,14 @@ class TestModelSelectionInvariants:
         monkeypatch.delenv(STAGING_MODEL_ENV_VAR, raising=False)
         cfg = DetectorConfig()
         assert cfg.model_path == DEFAULT_MODEL_PATH
-        assert cfg.model_path == "models/yolo26m_crowd.onnx"
-        assert DEFAULT_MODEL_PATH == "models/yolo26m_crowd.onnx"
+        assert cfg.model_path == "models/yolo26m.onnx"
+        assert DEFAULT_MODEL_PATH == "models/yolo26m.onnx"
 
     def test_rollback_env_override(self, monkeypatch):
         monkeypatch.setenv(STAGING_MODEL_ENV_VAR, ROLLBACK_MODEL_PATH)
         cfg = DetectorConfig()
-        assert cfg.model_path == "models/yolo26m.onnx"
-        assert ROLLBACK_MODEL_PATH == "models/yolo26m.onnx"
+        assert cfg.model_path == "models/yolo26m_crowd.onnx"
+        assert ROLLBACK_MODEL_PATH == "models/yolo26m_crowd.onnx"
 
     def test_staging_env_override(self, monkeypatch):
         monkeypatch.setenv(STAGING_MODEL_ENV_VAR, "models/custom_staging.onnx")

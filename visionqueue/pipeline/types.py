@@ -12,6 +12,7 @@ from visionqueue.camera.types import CameraConfig
 from visionqueue.counting.types import LineCrossingCounts, SessionCounts, VirtualLine
 from visionqueue.detection.types import DetectorConfig
 from visionqueue.detection.face_detector import FaceDetectorConfig
+from visionqueue.detection.quality_filter import DetectionQualityConfig
 from visionqueue.reliability.types import (
     CameraHealthState,
     PerformanceMetrics,
@@ -81,7 +82,7 @@ class CVPipelineConfig:
 
     Attributes:
         camera: Video capture source configuration.
-        detector: YOLO26n person detector configuration.
+        detector: YOLO26m person detector configuration.
         tracker: ByteTrack tracker configuration.
         enable_roi: When True, restricts person counting to ROI. Default: False (V1 Whole-Frame Counting).
         roi: Region of Interest configuration (used when enable_roi is True).
@@ -96,6 +97,10 @@ class CVPipelineConfig:
         enable_face_detection: When True, runs YuNet face presence detection.
         face_config: YuNet detector configuration.
         face_cadence: Frequency (every N frames) to run face detection.
+        min_hits: Minimum hit_streak for a track to be counted as occupancy.
+            Tracks with hit_streak < min_hits are not counted in NOW.
+            Default is 1 (count immediately, legacy behavior).
+            Set to 2 or 3 to suppress transient false tracks.
         session_id: Active session UUID identifier.
     """
     camera: CameraConfig = field(default_factory=CameraConfig)
@@ -113,4 +118,6 @@ class CVPipelineConfig:
     enable_face_detection: bool = False
     face_config: FaceDetectorConfig = field(default_factory=FaceDetectorConfig)
     face_cadence: int = 5
+    min_hits: int = 2
+    detection_quality: DetectionQualityConfig = field(default_factory=DetectionQualityConfig)
     session_id: str = field(default_factory=lambda: str(uuid.uuid4()))

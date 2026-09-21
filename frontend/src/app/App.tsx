@@ -22,31 +22,36 @@ export const App: React.FC = () => {
     setDiagnosticsOpen,
     isDiagnosticsOpen,
     toggleAlertMute,
+    toggleOverlay,
   } = useUiStore();
 
-  // Fullscreen toggle handler
+  // Fullscreen toggle handler — no optimistic updates; browser event listener is the source of truth
   const handleToggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
       if (containerRef.current?.requestFullscreen) {
         containerRef.current.requestFullscreen().catch(() => { });
-        setFullscreen(true);
       }
     } else {
       if (document.exitFullscreen) {
         document.exitFullscreen().catch(() => { });
-        setFullscreen(false);
       }
     }
-  }, [setFullscreen]);
+  }, []);
 
-  // Sync fullscreen change events from browser
+  // Sync fullscreen state exclusively from browser events
   useEffect(() => {
     const onFullscreenChange = () => {
       setFullscreen(Boolean(document.fullscreenElement));
     };
+    const onFullscreenError = () => {
+      // Re-sync state after a failed fullscreen request so UI doesn't get stuck
+      setFullscreen(Boolean(document.fullscreenElement));
+    };
     document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('fullscreenerror', onFullscreenError);
     return () => {
       document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('fullscreenerror', onFullscreenError);
     };
   }, [setFullscreen]);
 
@@ -75,6 +80,10 @@ export const App: React.FC = () => {
           e.preventDefault();
           toggleAlertMute();
           break;
+        case 'o':
+          e.preventDefault();
+          toggleOverlay();
+          break;
         case 'escape':
           if (isDiagnosticsOpen) {
             e.preventDefault();
@@ -99,6 +108,7 @@ export const App: React.FC = () => {
     handleToggleFullscreen,
     toggleDiagnostics,
     toggleAlertMute,
+    toggleOverlay,
     isDiagnosticsOpen,
     setDiagnosticsOpen,
   ]);
@@ -106,7 +116,7 @@ export const App: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="min-h-screen h-screen flex flex-col bg-[#121110] text-[#E8E4DD]"
+      className="min-h-screen h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text-primary)]"
     >
       {/* Screen-reader live region */}
       <AccessibleAnnouncer />

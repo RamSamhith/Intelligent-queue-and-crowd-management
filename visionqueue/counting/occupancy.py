@@ -35,6 +35,7 @@ class OccupancyCounter:
         self,
         roi_or_filter: Optional[Union[ROIConfig, ROIFilter]] = None,
         enable_roi: Optional[bool] = None,
+        min_hits: int = 1,
     ) -> None:
         """Initialize the occupancy counter.
 
@@ -43,6 +44,10 @@ class OccupancyCounter:
             enable_roi: Explicitly enable/disable ROI filtering. If None:
                 - True if roi_or_filter is provided.
                 - False if roi_or_filter is None (whole-frame mode).
+            min_hits: Minimum hit_streak for a track to be counted.
+                Tracks with hit_streak < min_hits are not counted.
+                Default is 1 (count immediately, legacy behavior).
+                Set to 2 or 3 to suppress transient false tracks.
         """
         if roi_or_filter is None:
             self._roi_filter: Optional[ROIFilter] = None
@@ -59,7 +64,18 @@ class OccupancyCounter:
         else:
             raise TypeError(f"Expected ROIConfig, ROIFilter, or None, got {type(roi_or_filter)}")
 
+        self._min_hits = min_hits
         self._last_state = OccupancyState(current_count=0, active_track_ids=[])
+
+    @property
+    def min_hits(self) -> int:
+        """Minimum hit_streak for a track to be counted."""
+        return self._min_hits
+
+    @min_hits.setter
+    def min_hits(self, value: int) -> None:
+        """Set minimum hit_streak for a track to be counted."""
+        self._min_hits = max(1, value)
 
     @property
     def enable_roi(self) -> bool:
@@ -91,22 +107,38 @@ class OccupancyCounter:
         else:
             self._roi = new_roi
 
+    def _is_confirmed(self, track: Track) -> bool:
+        """Check if a track has sufficient hit_streak to be counted.
+
+        Args:
+            track: Track object from the tracking adapter.
+
+        Returns:
+            True if track.hit_streak >= min_hits, False otherwise.
+        """
+        return track.hit_streak >= self._min_hits
+
     def count(self, tracks: List[Track]) -> int:
         """Compute instantaneous count of unique tracks (whole-frame or in-ROI).
+
+        Only tracks with hit_streak >= min_hits are counted. This prevents
+        transient false detections from inflating the occupancy count.
 
         Args:
             tracks: List of Track objects from the tracking adapter.
 
         Returns:
-            Integer count of unique tracks.
+            Integer count of unique confirmed tracks.
         """
+        confirmed = [t for t in tracks if self._is_confirmed(t)]
+
         if not self._enable_roi or self.roi is None:
-            seen_ids: Set[int] = {t.track_id for t in tracks}
+            seen_ids: Set[int] = {t.track_id for t in confirmed}
             return len(seen_ids)
 
         seen_inside_ids: Set[int] = set()
         active_roi = self.roi
-        for track in tracks:
+        for track in confirmed:
             if track.track_id not in seen_inside_ids:
                 if track_in_roi(track, active_roi):
                     seen_inside_ids.add(track.track_id)
@@ -120,6 +152,9 @@ class OccupancyCounter:
     ) -> OccupancyState:
         """Process tracks for a single frame and return detailed occupancy state.
 
+        Only tracks with hit_streak >= min_hits are counted. This prevents
+        transient false detections from inflating the occupancy count.
+
         Args:
             tracks: List of Track objects from the tracking adapter.
             frame_id: Frame sequence number.
@@ -128,8 +163,10 @@ class OccupancyCounter:
         Returns:
             OccupancyState containing count, active track IDs, and frame metadata.
         """
+        confirmed = [t for t in tracks if self._is_confirmed(t)]
+
         if not self._enable_roi or self.roi is None:
-            seen_ids: Set[int] = {t.track_id for t in tracks}
+            seen_ids: Set[int] = {t.track_id for t in confirmed}
             sorted_ids = sorted(list(seen_ids))
             self._last_state = OccupancyState(
                 current_count=len(sorted_ids),
@@ -141,7 +178,7 @@ class OccupancyCounter:
 
         seen_inside_ids: Set[int] = set()
         active_roi = self.roi
-        for track in tracks:
+        for track in confirmed:
             if track.track_id not in seen_inside_ids:
                 if track_in_roi(track, active_roi):
                     seen_inside_ids.add(track.track_id)

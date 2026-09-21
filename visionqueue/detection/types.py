@@ -4,8 +4,8 @@ import os
 from dataclasses import dataclass, field
 from typing import List, Tuple
 
-DEFAULT_MODEL_PATH: str = "models/yolo26m_crowd.onnx"
-ROLLBACK_MODEL_PATH: str = "models/yolo26m.onnx"
+DEFAULT_MODEL_PATH: str = "models/yolo26m.onnx"
+ROLLBACK_MODEL_PATH: str = "models/yolo26m_crowd.onnx"
 STAGING_MODEL_ENV_VAR: str = "VISIONQUEUE_DETECTOR_MODEL_PATH"
 
 
@@ -36,13 +36,13 @@ class Detection:
 
 @dataclass(frozen=True)
 class DetectorConfig:
-    """Configuration for the YOLO26n ONNX person detector.
+    """Configuration for the YOLO26m ONNX person detector.
 
     Attributes:
-        model_path: Path to the ONNX model file. Defaults to models/yolo26m_crowd.onnx
-            (production crowd-specialized model), or the path specified by the
+        model_path: Path to the ONNX model file. Defaults to models/yolo26m.onnx
+            (COCO baseline), or the path specified by the
             VISIONQUEUE_DETECTOR_MODEL_PATH environment variable (which can be used
-            to select models/yolo26m.onnx for rollback or staging evaluation).
+            to select models/yolo26m_crowd.onnx for rollback or staging evaluation).
         input_size: Model input spatial dimensions (height, width).
         confidence_threshold: Minimum detection confidence to accept.
         person_class_id: COCO class id for person filtering.

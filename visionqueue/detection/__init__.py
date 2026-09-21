@@ -1,7 +1,7 @@
 """VisionQueue detection subsystem.
 
 Provides:
-- PersonDetector (YOLO26n ONNX Runtime person detector)
+- PersonDetector (YOLO26m ONNX Runtime person detector)
 - FaceDetector (YuNet ONNX face presence detector)
 - Detection & FaceDetection contract models
 """
@@ -9,6 +9,7 @@ Provides:
 from visionqueue.detection.types import Detection, DetectorConfig
 from visionqueue.detection.detector import PersonDetector
 from visionqueue.detection.face_detector import FaceDetection, FaceDetectorConfig, FaceDetector
+from visionqueue.detection.quality_filter import DetectionQualityConfig, DetectionQualityFilter
 
 __all__ = [
     "Detection",
@@ -17,4 +18,6 @@ __all__ = [
     "FaceDetection",
     "FaceDetectorConfig",
     "FaceDetector",
+    "DetectionQualityConfig",
+    "DetectionQualityFilter",
 ]

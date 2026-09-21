@@ -62,7 +62,7 @@ class TestDetectorConfig:
 
     def test_defaults(self):
         cfg = DetectorConfig()
-        assert cfg.model_path == "models/yolo26m_crowd.onnx"
+        assert cfg.model_path == "models/yolo26m.onnx"
         assert cfg.input_size == (640, 640)
         assert cfg.confidence_threshold == 0.25
         assert cfg.person_class_id == 0
@@ -95,7 +95,7 @@ class TestDetectorConfig:
     def test_env_var_unset_falls_back_to_default(self, monkeypatch):
         monkeypatch.delenv("VISIONQUEUE_DETECTOR_MODEL_PATH", raising=False)
         cfg = DetectorConfig()
-        assert cfg.model_path == "models/yolo26m_crowd.onnx"
+        assert cfg.model_path == "models/yolo26m.onnx"
 
 
 # ===================================================================

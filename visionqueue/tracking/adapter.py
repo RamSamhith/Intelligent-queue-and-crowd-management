@@ -24,10 +24,14 @@ class Track:
         track_id: Persistent unique identifier for this track.
         bbox: Bounding box as [x1, y1, x2, y2] in frame coordinates.
         confidence: Track confidence score in [0.0, 1.0].
+        hit_streak: Consecutive frames this track has been matched to a detection.
+        state: Track lifecycle state name (NEW, TRACKED, LOST, REMOVED).
     """
     track_id: int
     bbox: Tuple[float, float, float, float]
     confidence: float
+    hit_streak: int = 1
+    state: str = "NEW"
 
     def to_dict(self) -> dict:
         """Serialize to the VisionQueue track contract dict."""
@@ -112,14 +116,26 @@ class DetectionTrackingAdapter:
         tracker_output = self._tracker.update(det_array)
 
         # Convert to VisionQueue Track contract
-        tracks = [
-            Track(
+        # Map internal ByteTrack track state enum to string name
+        tracks = []
+        for t in tracker_output:
+            # Find the matching internal track to get hit_streak and state
+            internal_track = None
+            for trk in self._tracker.tracked_tracks:
+                if trk.track_id == t["track_id"]:
+                    internal_track = trk
+                    break
+
+            hit_streak = internal_track.hit_streak if internal_track else 1
+            state_name = internal_track.state.name if internal_track else "NEW"
+
+            tracks.append(Track(
                 track_id=t["track_id"],
                 bbox=tuple(t["bbox"]),
                 confidence=t["confidence"],
-            )
-            for t in tracker_output
-        ]
+                hit_streak=hit_streak,
+                state=state_name,
+            ))
 
         return tracks
 

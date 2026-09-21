@@ -91,7 +91,7 @@ def mock_service(tmp_path):
     # Mock detector with proper attributes for get_diagnostics()
     mock_detector = MagicMock()
     mock_detector.config = MagicMock()
-    mock_detector.config.model_path = "models/yolo26n.onnx"
+    mock_detector.config.model_path = "models/yolo26m.onnx"
     mock_detector.active_provider = "CPUExecutionProvider"
     mock_detector.is_gpu = False
     mock_pipeline._detector = mock_detector

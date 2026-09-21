@@ -1,21 +1,60 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
-    --bg-primary: #121110;
-    --border-hairline: #2A2825;
-    --text-primary: #E8E4DD;
-    --text-secondary: #A7A29A;
-    --text-muted: #6B665E;
-    --accent-amber: #D9A441;
-    --accent-critical: #C4553A;
-    --accent-healthy: #8BA888;
-    --accent-subtle: #1E1D1B;
+  :root,
+  [data-theme="dark"] {
+    --color-bg: #121110;
+    --color-surface: #1E1D1B;
+    --color-surface-raised: #262421;
+    --color-border: #2A2825;
+    --color-border-subtle: #201F1D;
+    --color-text-primary: #E8E4DD;
+    --color-text-secondary: #A7A29A;
+    --color-text-muted: #8A857D;
+    --color-accent: #D9A441;
+    --color-accent-dim: #D9A44114;
+    --color-observation: #D9A441;
+    --color-sage: #8BA888;
+    --color-critical: #C4553A;
+    --color-warning: #D9A441;
+    --color-frozen: #A7A29A;
+    --color-selected: #D9A441;
+    --color-chart-bg: transparent;
+    --color-chart-grid: #2A282533;
+    --color-tooltip-bg: #1E1DE8EE;
+    --color-tooltip-border: #2A2825;
+    --color-tooltip-text: #E8E4DD;
+    --color-scrim: rgba(18, 17, 16, 0.8);
+  }
+
+  [data-theme="light"] {
+    --color-bg: #F4F1EB;
+    --color-surface: #FFFFFF;
+    --color-surface-raised: #F8F6F1;
+    --color-border: #DDD9D2;
+    --color-border-subtle: #E8E4DD;
+    --color-text-primary: #1C1A17;
+    --color-text-secondary: #57534A;
+    --color-text-muted: #8A857D;
+    --color-accent: #8C5E10;
+    --color-accent-dim: #8C5E1012;
+    --color-observation: #8C5E10;
+    --color-sage: #476B45;
+    --color-critical: #A83226;
+    --color-warning: #8C5E10;
+    --color-frozen: #57534A;
+    --color-selected: #8C5E10;
+    --color-chart-bg: transparent;
+    --color-chart-grid: #DDD9D233;
+    --color-tooltip-bg: #FFFFFFEE;
+    --color-tooltip-border: #DDD9D2;
+    --color-tooltip-text: #1C1A17;
+    --color-scrim: rgba(244, 241, 235, 0.8);
   }
 
   body {
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     margin: 0;
     padding: 0;
@@ -23,16 +62,16 @@
     overflow-x: hidden;
   }
 
-  /* Focus accessibility — restrained amber ring for keyboard navigation */
+  /* Focus accessibility — restrained accent ring for keyboard navigation */
   :focus-visible {
-    outline: 2px solid var(--accent-amber);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
   /* Canvas & inset-only interactive elements */
   canvas:focus-visible,
   [role="img"]:focus-visible {
-    outline: 2px solid var(--accent-amber);
+    outline: 2px solid var(--color-accent);
     outline-offset: -2px;
   }
 
@@ -43,6 +82,25 @@
   .font-mono-numbers {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Live Observation Chart specific tokens */
+  :root {
+    --chart-line-width: 1.75;
+    --chart-fill-opacity: 0.08;
+    --chart-point-radius: 2.5;
+    --chart-peak-line-width: 1.2;
+    --chart-peak-line-dash: 6 3;
+    --chart-frozen-line-dash: 4 3;
+    --chart-alert-pin-dash: 2 2;
+    --chart-crosshair-width: 1;
+
+    /* Instrument heights (content area, excluding header/footer) */
+    --instrument-body-lg: 168px;
+    --instrument-body-md: 160px;
+    --instrument-body-sm: 144px;
+    --instrument-header-h: 28px;
+    --instrument-footer-h: 24px;
   }
 }
 
@@ -62,11 +120,19 @@
 
 /* Custom hairline borders */
 .border-hairline {
-  border-color: #2A2825;
+  border-color: var(--color-border);
 }
 
-.divide-hairline>*+* {
-  border-color: #2A2825;
+.divide-hairline > * + * {
+  border-color: var(--color-border);
+}
+
+/* Session strip: scrollable but scrollbar hidden */
+.session-strip-scroll {
+  scrollbar-width: none;
+}
+.session-strip-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 /* Scrollbar styling */
@@ -76,14 +142,38 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #121110;
+  background: var(--color-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2A2825;
+  background: var(--color-border);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3D3A36;
+  background: var(--color-text-muted);
+}
+
+/* Forced Colors / Windows High Contrast Mode */
+@media (forced-colors: active) {
+  .border-hairline {
+    border-color: ButtonText;
+  }
+
+  .divide-hairline > * + * {
+    border-color: ButtonText;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  [role="status"] {
+    forced-color-adjust: none;
+  }
+
+  [class*="rounded"] {
+    forced-color-adjust: none;
+  }
 }

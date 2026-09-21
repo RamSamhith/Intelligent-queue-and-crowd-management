@@ -82,7 +82,7 @@ def _create_mock_pipeline(session_id="singleton_sess"):
 
     mock_detector = MagicMock()
     mock_detector.config = MagicMock()
-    mock_detector.config.model_path = "models/yolo26n.onnx"
+    mock_detector.config.model_path = "models/yolo26m.onnx"
     mock_detector.active_provider = "CPUExecutionProvider"
     mock_detector.is_gpu = False
     mock_pipeline._detector = mock_detector

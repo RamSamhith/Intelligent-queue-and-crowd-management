@@ -99,6 +99,73 @@ class PersistenceRepository:
         finally:
             conn.close()
             
+    def close_stale_running_sessions(self, camera_id: int, ended_at: str) -> int:
+        """Close all RUNNING sessions for a given camera that were left over from
+        a previous process lifetime (crash, SIGKILL, power loss, etc.).
+
+        Returns the number of sessions that were closed.
+        """
+        conn = self._db.get_connection()
+        try:
+            cur = conn.execute(
+                "UPDATE sessions SET ended_at = ?, status = 'STOPPED' "
+                "WHERE camera_id = ? AND status = 'RUNNING'",
+                (ended_at, camera_id),
+            )
+            conn.commit()
+            return cur.rowcount
+        finally:
+            conn.close()
+
+    def claim_ownership(self, camera_id: int, pid: int, started_at: str) -> None:
+        """Claim exclusive process ownership of a camera.
+
+        Raises ValueError if another live process already owns this camera.
+        Same-PID re-claim (e.g. after restart) is allowed.
+        """
+        conn = self._db.get_connection()
+        try:
+            row = conn.execute(
+                "SELECT pid FROM process_ownership WHERE camera_id = ?",
+                (camera_id,),
+            ).fetchone()
+            if row is not None:
+                import os
+                other_pid = row["pid"]
+                if other_pid != pid:
+                    try:
+                        os.kill(other_pid, 0)
+                    except (OSError, ProcessLookupError, SystemError):
+                        pass  # PID is dead — safe to take over
+                    else:
+                        raise ValueError(
+                            f"Camera {camera_id} is already owned by process {other_pid}. "
+                            "Another VisionQueue instance is running with this camera."
+                        )
+            conn.execute(
+                """INSERT INTO process_ownership (camera_id, pid, started_at)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT(camera_id) DO UPDATE SET
+                       pid = excluded.pid,
+                       started_at = excluded.started_at""",
+                (camera_id, pid, started_at),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def release_ownership(self, camera_id: int, pid: int) -> None:
+        """Release process ownership if still held by the given PID."""
+        conn = self._db.get_connection()
+        try:
+            conn.execute(
+                "DELETE FROM process_ownership WHERE camera_id = ? AND pid = ?",
+                (camera_id, pid),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
     def get_sessions(self, limit: int = 100, offset: int = 0) -> List[Dict[str, Any]]:
         conn = self._db.get_connection()
         try:

@@ -19,6 +19,7 @@ import threading
 import time
 import json
 import datetime
+import os
 import queue
 from typing import Dict, List, Optional, Set, Any
 
@@ -170,6 +171,22 @@ class CVService:
         )
         return self._repo.get_or_create_camera(rec)
 
+    def _claim_ownership(self) -> None:
+        """Claim exclusive process ownership of this camera.
+
+        Raises RuntimeError if another live VisionQueue process already owns
+        the same camera/database.  If the previous owner's PID is dead
+        (crash, SIGKILL, power loss), ownership is reclaimed automatically.
+        """
+        self._repo.claim_ownership(
+            self._camera_id, os.getpid(), self._now_utc()
+        )
+
+    def _release_ownership(self) -> None:
+        """Release process ownership of this camera on graceful shutdown."""
+        if self._camera_id is not None and self._repo is not None:
+            self._repo.release_ownership(self._camera_id, os.getpid())
+
     def start(self) -> None:
         with self._lifecycle_lock:
             if self._running:
@@ -182,6 +199,24 @@ class CVService:
                 try:
                     self._init_persistence()
                     self._camera_id = self._ensure_camera_record()
+
+                    # Claim exclusive ownership.  Rejects a second live
+                    # process for the same camera/database while still
+                    # allowing recovery from a crashed predecessor.
+                    self._claim_ownership()
+
+                    # Close any stale RUNNING sessions left over from a previous
+                    # process lifetime (crash, SIGKILL, power loss).  This is a
+                    # single UPDATE and only affects sessions for this camera.
+                    closed = self._repo.close_stale_running_sessions(
+                        self._camera_id, self._now_utc()
+                    )
+                    if closed:
+                        logger.info(
+                            "Reconciled %d stale RUNNING session(s) on startup.",
+                            closed,
+                        )
+
                     session_id = self._pipeline.config.session_id
                     success = self._writer.write_sync(SessionCreateRecord(
                         id=session_id, camera_id=self._camera_id, started_at=self._now_utc()
@@ -205,6 +240,7 @@ class CVService:
                         session_id=self._active_session_id, status="FAILED", ended_at=self._now_utc()
                     ))
                     self._writer.stop_async_worker()
+                self._release_ownership()
                 raise e
 
             self._running = True
@@ -244,6 +280,7 @@ class CVService:
                     self._persistence_healthy = False
                 self._writer.stop_async_worker()
                 self._active_session_id = None
+                self._release_ownership()
 
     def reset_session(self) -> None:
         with self._lifecycle_lock:

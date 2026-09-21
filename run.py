@@ -50,7 +50,7 @@ from visionqueue.api.config import APIConfig  # noqa: E402
 from visionqueue.api.dependencies import init_cv_service, reset_cv_service  # noqa: E402
 from visionqueue.api.service import CVService  # noqa: E402
 from visionqueue.camera.types import CameraConfig  # noqa: E402
-from visionqueue.detection.types import DetectorConfig  # noqa: E402
+from visionqueue.detection.types import DetectorConfig, DEFAULT_MODEL_PATH  # noqa: E402
 from visionqueue.persistence.config import PersistenceConfig  # noqa: E402
 from visionqueue.pipeline import CVPipeline, CVPipelineConfig  # noqa: E402
 from visionqueue.reliability.types import ReliabilityConfig  # noqa: E402
@@ -73,7 +73,7 @@ class Launcher:
     def __init__(
         self,
         source: int | str = 0,
-        model_path: str = "models/yolo26m_crowd.onnx",
+        model_path: str = DEFAULT_MODEL_PATH,
         confidence: float = 0.25,
         capacity: Optional[int] = None,
         db_path: str = "data/visionqueue.db",
@@ -362,7 +362,7 @@ def _parse_args() -> argparse.Namespace:
     )
     p.add_argument("--source", type=str, default="0",
                    help="Camera index (e.g. 0), video file path, or stream URL.")
-    p.add_argument("--model", type=str, default="models/yolo26m_crowd.onnx",
+    p.add_argument("--model", type=str, default=DEFAULT_MODEL_PATH,
                    help="ONNX model path.")
     p.add_argument("--confidence", type=float, default=0.25,
                    help="Person detection confidence threshold.")

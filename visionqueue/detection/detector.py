@@ -1,6 +1,6 @@
-"""YOLO26n ONNX Runtime person detector for VisionQueue.
+"""YOLO26m ONNX Runtime person detector for VisionQueue.
 
-Loads the exported YOLO26n end-to-end ONNX model once, runs GPU-accelerated
+Loads the exported YOLO26m end-to-end ONNX model once, runs GPU-accelerated
 inference on individual BGR frames, and returns person detections in the
 VisionQueue Detection Contract format.
 """
@@ -30,11 +30,11 @@ logger = logging.getLogger(__name__)
 
 
 class PersonDetector:
-    """YOLO26n ONNX Runtime person detector with single-load, reusable session.
+    """YOLO26m ONNX Runtime person detector with single-load, reusable session.
 
     Usage::
 
-        detector = PersonDetector(DetectorConfig(model_path="models/yolo26n.onnx"))
+        detector = PersonDetector(DetectorConfig(model_path="models/yolo26m.onnx"))
         detections = detector.detect(bgr_frame)
         for det in detections:
             print(det.to_dict())
@@ -210,7 +210,7 @@ class PersonDetector:
         pad_left: int,
         pad_top: int,
     ) -> List[Detection]:
-        """Decode YOLO26n end-to-end output [1, 300, 6] into Detection list.
+        """Decode YOLO26m end-to-end output [1, 300, 6] into Detection list.
 
         Each row: [x1, y1, x2, y2, confidence, class_id] in letterboxed space.
         """

@@ -239,3 +239,135 @@ def test_retry_happens_in_writer_thread(writer):
     assert ack is not None
     assert ack.success is True
     assert call_count >= 2
+
+
+def test_foreign_keys_enforced(tmp_path):
+    """Verify SQLite foreign-key constraints are active and enforced.
+
+    Regression test for audit discrepancy on whether PRAGMA foreign_keys=ON
+    is actually applied.  This proves:
+    1. PRAGMA foreign_keys returns 1 (enabled).
+    2. INSERT into measurements with a non-existent session_id raises IntegrityError.
+    3. INSERT into events with a non-existent session_id raises IntegrityError.
+    4. INSERT into alerts with a non-existent session_id raises IntegrityError.
+    5. Legitimate inserts still succeed.
+    """
+    db = Database(str(tmp_path / "fk_test.db"))
+    db.initialize()
+
+    conn = db.get_connection()
+    try:
+        # 1. Verify foreign keys are enabled
+        fk_status = conn.execute("PRAGMA foreign_keys").fetchone()[0]
+        assert fk_status == 1, f"Expected foreign_keys=ON (1), got {fk_status}"
+
+        # Verify schema has FOREIGN KEY constraints
+        fk_info = conn.execute("PRAGMA foreign_key_list(sessions)").fetchall()
+        assert len(fk_info) >= 1, "sessions table should have at least 1 FK constraint"
+
+        fk_info = conn.execute("PRAGMA foreign_key_list(measurements)").fetchall()
+        assert len(fk_info) >= 1, "measurements table should have at least 1 FK constraint"
+
+        fk_info = conn.execute("PRAGMA foreign_key_list(events)").fetchall()
+        assert len(fk_info) >= 1, "events table should have at least 1 FK constraint"
+
+        fk_info = conn.execute("PRAGMA foreign_key_list(alerts)").fetchall()
+        assert len(fk_info) >= 1, "alerts table should have at least 1 FK constraint"
+
+        # 2. Measurement with non-existent session_id must fail
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                """INSERT INTO measurements (
+                    session_id, recorded_at, current_count, unique_count,
+                    entries, exits, net_count, occupancy_percent, crowd_level,
+                    crowd_trend, peak_count, peak_occupancy_percent,
+                    peak_timestamp, processing_latency_ms, system_state,
+                    camera_state, queue_people
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                ("nonexistent-session", "2026-01-01T00:00:00Z", 0, 0,
+                 0, 0, 0, None, "LOW", "STABLE", 0, None, None, 0.0,
+                 "LIVE", "CONNECTED", 0),
+            )
+            conn.commit()
+
+        # 3. Event with non-existent session_id must fail
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                """INSERT INTO events (
+                    session_id, event_type, occurred_at, value, zone,
+                    metadata_json, dedup_key
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                ("nonexistent-session", "ENTRY", "2026-01-01T00:00:00Z",
+                 1, None, None, "nonexistent:ENTRY:1"),
+            )
+            conn.commit()
+
+        # 4. Alert with non-existent session_id must fail
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                """INSERT INTO alerts (
+                    id, session_id, type, severity, fired_at, status, reason
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                ("alert-fk-test", "nonexistent-session", "CAMERA_OR_DETECTION_FAILURE",
+                 "WARNING", "2026-01-01T00:00:00Z", "ACTIVE", None),
+            )
+            conn.commit()
+
+        # 5. Legitimate inserts still succeed
+        # Create camera and session first
+        conn.execute(
+            """INSERT INTO cameras (name, source, created_at)
+               VALUES (?, ?, ?)""",
+            ("FK Test Camera", "0", "2026-01-01T00:00:00Z"),
+        )
+        conn.commit()
+        cam_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+        conn.execute(
+            """INSERT INTO sessions (id, camera_id, started_at, status)
+               VALUES (?, ?, ?, ?)""",
+            ("real-session", cam_id, "2026-01-01T00:00:00Z", "RUNNING"),
+        )
+        conn.commit()
+
+        # Now these should succeed
+        conn.execute(
+            """INSERT INTO measurements (
+                session_id, recorded_at, current_count, unique_count,
+                entries, exits, net_count, occupancy_percent, crowd_level,
+                crowd_trend, peak_count, peak_occupancy_percent,
+                peak_timestamp, processing_latency_ms, system_state,
+                camera_state, queue_people
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ("real-session", "2026-01-01T00:01:00Z", 5, 5,
+             3, 1, 2, 10.0, "LOW", "STABLE", 5, 10.0, None, 15.0,
+             "LIVE", "CONNECTED", 0),
+        )
+        conn.commit()
+
+        conn.execute(
+            """INSERT INTO events (
+                session_id, event_type, occurred_at, value, zone,
+                metadata_json, dedup_key
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            ("real-session", "ENTRY", "2026-01-01T00:01:00Z",
+             1, None, None, "real-session:ENTRY:1"),
+        )
+        conn.commit()
+
+        conn.execute(
+            """INSERT INTO alerts (
+                id, session_id, type, severity, fired_at, status, reason
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            ("alert-real", "real-session", "CAMERA_OR_DETECTION_FAILURE",
+             "WARNING", "2026-01-01T00:01:00Z", "ACTIVE", None),
+        )
+        conn.commit()
+
+        # Verify rows exist
+        assert conn.execute("SELECT COUNT(*) FROM measurements").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 1
+
+    finally:
+        conn.close()

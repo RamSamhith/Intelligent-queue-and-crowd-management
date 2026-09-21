@@ -71,6 +71,14 @@ CREATE TABLE IF NOT EXISTS alerts (
     FOREIGN KEY(session_id) REFERENCES sessions(id)
 );
 
+-- process ownership (single-process per camera enforcement)
+CREATE TABLE IF NOT EXISTS process_ownership (
+    camera_id       INTEGER PRIMARY KEY,
+    pid             INTEGER NOT NULL,
+    started_at      TEXT NOT NULL,
+    FOREIGN KEY(camera_id) REFERENCES cameras(id)
+);
+
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_sessions_camera ON sessions(camera_id);
 CREATE INDEX IF NOT EXISTS idx_measurements_session_time ON measurements(session_id, recorded_at);
