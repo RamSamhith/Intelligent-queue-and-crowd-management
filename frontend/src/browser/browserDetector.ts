@@ -3,7 +3,9 @@
  *
  * Client-side YOLO26 ONNX Runtime Web person detector.
  * Loads VisionQueue's real end-to-end ONNX model (`yolo26n.onnx`, [1,3,640,640] -> [1,300,6])
- * using WebGPU when supported, falling back cleanly to WebAssembly (WASM).
+ * using the compact WebAssembly (WASM) backend (`onnxruntime-web/wasm`) for broad
+ * compatibility across Android Chrome, iOS Safari, Firefox, and desktop browsers
+ * without requiring the 28 MB JSEP/WebGPU runtime artifact.
  *
  * Matches the preprocessing and postprocessing of visionqueue/detection/detector.py:
  *   - Aspect-preserving letterbox resize with gray (114, 114, 114) padding
@@ -11,7 +13,7 @@
  *   - Class 0 (person) filtering, confidence thresholding, un-letterbox & boundary clipping
  */
 
-import * as ort from 'onnxruntime-web';
+import * as ort from 'onnxruntime-web/wasm';
 import { BrowserDetection, ExecutionProviderName, LetterboxMeta } from './types';
 
 export interface BrowserDetectorOptions {
@@ -186,9 +188,16 @@ export class BrowserPersonDetector {
   }
 
   private async doLoad(onProgress?: (msg: string) => void): Promise<ExecutionProviderName> {
-    // Configure self-hosted WASM runtime directory
-    ort.env.wasm.wasmPaths = getDefaultWasmBaseUrl();
-    // Single-threaded WASM works everywhere (including GitHub Pages without COOP/COEP headers)
+    // Configure self-hosted WASM runtime with explicit file paths so ORT
+    // never attempts to fetch missing JSEP/WebGPU WASM binaries (which caused
+    // `initWasm()` to fail on Cloudflare Pages and poison subsequent retries).
+    const wasmBase = getDefaultWasmBaseUrl();
+    ort.env.wasm.wasmPaths = {
+      mjs: `${wasmBase}ort-wasm-simd-threaded.mjs`,
+      wasm: `${wasmBase}ort-wasm-simd-threaded.wasm`,
+    };
+    // Single-threaded WASM works everywhere (Android Chrome, iOS Safari, Firefox,
+    // desktop) without requiring COOP/COEP SharedArrayBuffer headers.
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.proxy = false;
 
@@ -198,52 +207,38 @@ export class BrowserPersonDetector {
     }
     const modelBytes = this.modelBytesCache;
 
-    const hasWebGPU = typeof navigator !== 'undefined' && 'gpu' in navigator;
+    onProgress?.(`Initializing ${this.activeModelName} with WebAssembly (WASM)…`);
 
-    // Try WebGPU first if available, then fall back to WASM
-    const attempts: ExecutionProviderName[] = hasWebGPU ? ['webgpu', 'wasm'] : ['wasm'];
-    let lastError: unknown = null;
-
-    for (const ep of attempts) {
-      try {
-        onProgress?.(
-          ep === 'webgpu'
-            ? `Initializing ${this.activeModelName} with WebGPU acceleration…`
-            : `Initializing ${this.activeModelName} with WebAssembly (CPU)…`
-        );
-
-        const session = await ort.InferenceSession.create(
-          new Uint8Array(modelBytes),
-          {
-            executionProviders: [ep],
-            graphOptimizationLevel: 'all',
-          }
-        );
-
-        this.session = session;
-        this.inputName = session.inputNames[0] ?? 'images';
-        this.outputName = session.outputNames[0] ?? 'output0';
-        this.provider = ep;
-
-        // Free JS copy of model weights once session is compiled in runtime memory
-        this.modelBytesCache = null;
-
-        if (typeof document !== 'undefined' && !this.workCanvas) {
-          this.workCanvas = document.createElement('canvas');
-          this.workCanvas.width = this.inputSize;
-          this.workCanvas.height = this.inputSize;
-          this.workCtx = this.workCanvas.getContext('2d', { willReadFrequently: true });
+    let session: ort.InferenceSession;
+    try {
+      session = await ort.InferenceSession.create(
+        new Uint8Array(modelBytes),
+        {
+          executionProviders: ['wasm'],
+          graphOptimizationLevel: 'all',
         }
-
-        return ep;
-      } catch (err) {
-        lastError = err;
-        console.warn(`[BrowserPersonDetector] Provider "${ep}" failed:`, err);
-      }
+      );
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(`Unable to initialize ONNX Runtime Web (${detail}).`);
     }
 
-    const detail = lastError instanceof Error ? lastError.message : String(lastError);
-    throw new Error(`Unable to initialize ONNX Runtime Web (${detail}).`);
+    this.session = session;
+    this.inputName = session.inputNames[0] ?? 'images';
+    this.outputName = session.outputNames[0] ?? 'output0';
+    this.provider = 'wasm';
+
+    // Free JS copy of model weights once session is compiled in runtime memory
+    this.modelBytesCache = null;
+
+    if (typeof document !== 'undefined' && !this.workCanvas) {
+      this.workCanvas = document.createElement('canvas');
+      this.workCanvas.width = this.inputSize;
+      this.workCanvas.height = this.inputSize;
+      this.workCtx = this.workCanvas.getContext('2d', { willReadFrequently: true });
+    }
+
+    return 'wasm';
   }
 
   public async detect(
@@ -271,7 +266,18 @@ export class BrowserPersonDetector {
     ]);
 
     const t0 = performance.now();
-    const results = await this.session.run({ [this.inputName]: inputTensor });
+    let results: ort.InferenceSession.OnnxValueMapType;
+    try {
+      results = await this.session.run({ [this.inputName]: inputTensor });
+    } finally {
+      if (typeof (inputTensor as { dispose?: () => void }).dispose === 'function') {
+        try {
+          (inputTensor as { dispose: () => void }).dispose();
+        } catch {
+          // Ignore disposal errors
+        }
+      }
+    }
     const inferenceMs = performance.now() - t0;
 
     const outputTensor = results[this.outputName];
