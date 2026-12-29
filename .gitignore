@@ -27,6 +27,7 @@ data/
 
 # Logs and generated outputs
 *.log
+.wrangler/
 reports/
 evaluation_data/
 scratch/

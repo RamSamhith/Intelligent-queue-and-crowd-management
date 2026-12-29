@@ -11,14 +11,14 @@ Visitors can use VisionQueue directly in a modern desktop or mobile browser with
 - **How it works:**
   1. Open **https://visionqueue.pages.dev/** and click **Start Monitoring**.
   2. Grant browser camera permission and optionally pick a camera device.
-  3. VisionQueue loads the real `yolo26n.onnx` (9.48 MB) end-to-end person detector in your browser using **ONNX Runtime Web** (**WebGPU** acceleration when available, automatic **WebAssembly** fallback). Model and WASM assets are cached immutably via CDN headers and the browser Cache API.
+  3. VisionQueue loads the real `yolo26n.onnx` (9.48 MB) end-to-end person detector in your browser using **ONNX Runtime Web** (`onnxruntime-web/wasm`, single-threaded WebAssembly SIMD for broad Android, iOS, and desktop compatibility without requiring COOP/COEP headers or the 28 MB JSEP/WebGPU artifact). Model and WASM assets are cached immutably via CDN headers and the browser Cache API.
   4. Multi-object tracking (**ByteTrack**), occupancy, debounced crowd levels, alerts, and local session history run completely on-device inside your browser tab.
 - **Privacy & Isolation:** Video frames are processed strictly in your browser memory and are **never** uploaded to any server or stored permanently. Each browser tab has an isolated session ID and local history (`localStorage`, derived metrics only, bounded retention).
 - **Local vs. Public Mode:** Public builds set `VITE_RUNTIME_MODE=browser` (`VITE_BASE_PATH=/` for Cloudflare Pages, `VITE_BASE_PATH=/Intelligent-queue-and-crowd-management/` for GitHub Pages). Local development (`npm run dev` with `python run.py`) defaults to `backend` mode unchanged.
 - **Limitations on free browser hosting:**
   - Uses `yolo26n.onnx` (9.48 MB) instead of `yolo26m.onnx` (78 MB) for fast initial download and smooth browser performance.
   - Virtual line-crossing entry/exit counters and YuNet face detection remain local-backend features.
-  - Browser inference speed depends on the visitor's hardware (WebGPU GPU vs. CPU WASM).
+  - Browser inference runs single-threaded on CPU WASM, so FPS depends on the visitor's device hardware (adaptive freshness tolerance keeps bounding boxes smooth even below 1 FPS on mobile).
   - Historical sessions are stored locally in the visitor's browser, not in a shared cloud database.
 
 ### Deploying the Public Web App (Free Tier)
@@ -30,7 +30,7 @@ Visitors can use VisionQueue directly in a modern desktop or mobile browser with
 - **GitHub Pages (Fallback):**
   1. In GitHub repository **Settings → Pages**, set **Source** to **GitHub Actions**.
   2. Push to `main` (or trigger **Deploy VisionQueue to GitHub Pages** manually in the Actions tab).
-  3. The workflow checks out the repository with Git LFS (`lfs: true`), runs frontend tests, copies `models/yolo26n.onnx` and `onnxruntime-web` WASM assets via `npm run build:web`, and deploys `frontend/dist` to GitHub Pages over HTTPS.
+  3. The workflow pulls `models/yolo26n.onnx` from Git LFS, runs frontend tests, copies the model and `onnxruntime-web` WASM assets via `npm run build:web`, and deploys `frontend/dist` to GitHub Pages over HTTPS.
 
 ## What VisionQueue Does (Local Full Stack)
 
