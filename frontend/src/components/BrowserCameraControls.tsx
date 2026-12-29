@@ -51,10 +51,10 @@ export const BrowserCameraControls: React.FC<BrowserCameraControlsProps> = ({
         borderColor: 'var(--color-border)',
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
         {/* Left: camera selector + Start / Stop / Reset */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
             <Camera
               className="w-3.5 h-3.5 shrink-0"
               style={{ color: 'var(--color-text-muted)' }}
@@ -66,7 +66,7 @@ export const BrowserCameraControls: React.FC<BrowserCameraControlsProps> = ({
               onChange={(e) => onSelectDevice(e.target.value)}
               onFocus={onRefreshDevices}
               disabled={isBusy}
-              className="text-xs font-mono px-2.5 py-1.5 rounded border max-w-[220px] truncate"
+              className="text-xs font-mono px-2.5 py-2 sm:py-1.5 rounded border w-full sm:w-auto sm:max-w-[220px] min-h-[40px] sm:min-h-0 truncate"
               style={{
                 backgroundColor: 'var(--color-bg)',
                 borderColor: 'var(--color-border)',
@@ -90,7 +90,7 @@ export const BrowserCameraControls: React.FC<BrowserCameraControlsProps> = ({
               type="button"
               onClick={onStart}
               disabled={isBusy}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-medium transition-opacity disabled:opacity-60 min-h-[34px]"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-medium transition-opacity disabled:opacity-60 min-h-[40px] sm:min-h-[34px] flex-1 sm:flex-none"
               style={{
                 backgroundColor: 'var(--color-observation)',
                 color: '#111111',
@@ -115,7 +115,7 @@ export const BrowserCameraControls: React.FC<BrowserCameraControlsProps> = ({
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-mono font-medium min-h-[34px]"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded border text-xs font-mono font-medium min-h-[40px] sm:min-h-[34px] flex-1 sm:flex-none"
                 style={{
                   borderColor: 'color-mix(in srgb, var(--color-critical) 50%, transparent)',
                   backgroundColor: 'color-mix(in srgb, var(--color-critical) 12%, transparent)',
@@ -130,7 +130,7 @@ export const BrowserCameraControls: React.FC<BrowserCameraControlsProps> = ({
               <button
                 type="button"
                 onClick={onReset}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-mono min-h-[34px]"
+                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-2.5 py-1.5 rounded border text-xs font-mono min-h-[40px] sm:min-h-[34px]"
                 style={{
                   borderColor: 'var(--color-border)',
                   backgroundColor: 'var(--color-bg)',
@@ -140,7 +140,7 @@ export const BrowserCameraControls: React.FC<BrowserCameraControlsProps> = ({
                 aria-label="Reset Session"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Reset</span>
+                <span className="sm:inline">Reset</span>
               </button>
             </>
           )}

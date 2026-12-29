@@ -226,7 +226,7 @@ export const LiveView: React.FC = () => {
 
   return (
     <div
-      className="flex-1 flex flex-col min-h-0 relative overflow-hidden"
+      className="flex-1 flex flex-col lg:min-h-0 relative lg:overflow-hidden"
       style={{ backgroundColor: 'var(--color-bg)' }}
     >
       {/* Active Alert Banners (backend) + local capacity alert */}
@@ -260,10 +260,10 @@ export const LiveView: React.FC = () => {
       )}
 
       {/* Main split: Camera Dominant (75-80%) + Precision Telemetry Rail */}
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0 relative">
+      <div className="flex-1 flex flex-col lg:flex-row lg:min-h-0 relative">
         {/* Dominant Observation View (Camera dominant) */}
         <main
-          className="flex-1 flex flex-col min-h-0 min-w-0 relative p-3 sm:p-4"
+          className="shrink-0 lg:shrink lg:flex-1 flex flex-col lg:min-h-0 min-w-0 relative p-3 sm:p-4"
           style={{ backgroundColor: 'var(--color-bg)' }}
         >
           {/* Browser-mode camera selection & start/stop controls */}
@@ -279,10 +279,10 @@ export const LiveView: React.FC = () => {
           )}
 
           {/* Observation View Status Bar */}
-          <div className="flex items-center justify-between pb-2 sm:pb-3 select-none">
-            <div className="flex items-center space-x-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 sm:pb-3 select-none min-w-0">
+            <div className="flex items-center space-x-2.5 min-w-0">
               <span
-                className="text-xs font-mono font-medium tracking-wider uppercase"
+                className="text-xs font-mono font-medium tracking-wider uppercase truncate"
                 style={{ color: 'var(--color-text-secondary)' }}
               >
                 {semanticState?.session_id
@@ -291,7 +291,7 @@ export const LiveView: React.FC = () => {
               </span>
               {/* Subtle camera context: single-camera V1 source + camera state */}
               <span
-                className="text-[10px] font-mono tracking-wider uppercase hidden sm:inline"
+                className="text-[10px] font-mono tracking-wider uppercase hidden sm:inline shrink-0"
                 style={{ color: 'var(--color-text-muted)' }}
                 aria-label={`Camera 01, ${semanticState?.camera_state ?? 'unknown'}`}
               >
@@ -309,7 +309,7 @@ export const LiveView: React.FC = () => {
 
           {/* Canvas Viewport (contain-fit letterboxed container) */}
           <div
-            className="flex-1 min-h-[300px] w-full rounded-md overflow-hidden relative flex items-center justify-center"
+            className="aspect-[4/3] sm:aspect-video lg:aspect-auto lg:flex-1 min-h-[220px] sm:min-h-[280px] lg:min-h-[300px] w-full rounded-md overflow-hidden relative flex items-center justify-center"
             style={{
               backgroundColor: 'var(--color-bg)',
               border: '1px solid var(--color-border)',

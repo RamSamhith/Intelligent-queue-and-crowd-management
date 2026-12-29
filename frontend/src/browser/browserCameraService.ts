@@ -72,8 +72,26 @@ export interface BrowserCameraServiceCallbacks {
   onSnapshotChange?: (snapshot: BrowserCameraSnapshot) => void;
 }
 
+// Reuse a single detector instance across Live <-> History route switches
+// and Start/Stop cycles so the ONNX model is initialized only once per tab.
+let sharedDetector: BrowserPersonDetector | null = null;
+function getSharedDetector(): BrowserPersonDetector {
+  if (!sharedDetector) {
+    sharedDetector = new BrowserPersonDetector();
+  }
+  return sharedDetector;
+}
+
+function isMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  const coarse =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  return coarse || window.innerWidth < 768;
+}
+
 export class BrowserCameraService {
-  private readonly detector = new BrowserPersonDetector();
+  private readonly detector = getSharedDetector();
   private readonly tracker = new ByteTrackLite();
   private readonly analytics = new BrowserAnalyticsEngine();
   private readonly callbacks: BrowserCameraServiceCallbacks;
@@ -86,11 +104,12 @@ export class BrowserCameraService {
   private isMonitoring = false;
   private loopTimer: ReturnType<typeof setTimeout> | null = null;
   private isProcessingFrame = false;
+  private lastSemanticEmitMs = 0;
 
   private phase: BrowserPipelinePhase = 'idle';
   private statusMessage = 'Ready — select a camera and click Start Monitoring.';
   private errorMessage: string | null = null;
-  private executionProvider: ExecutionProviderName = 'none';
+  private executionProvider: ExecutionProviderName = this.detector.activeProvider;
   private devices: BrowserCameraDevice[] = [];
   private selectedDeviceId = '';
   private confidenceThreshold = 0.25;
@@ -243,16 +262,21 @@ export class BrowserCameraService {
     this.statusMessage = 'Requesting camera permission…';
     this.emitSnapshot();
 
+    const isMobile = isMobileViewport();
+    // YOLO26 letterboxes to 640x640, so capturing 640x480 on mobile eliminates
+    // up to 6x wasted pixel copies/memory with zero loss in detection accuracy.
+    const sizeConstraints: MediaTrackConstraints = isMobile
+      ? { width: { ideal: 640, max: 960 }, height: { ideal: 480, max: 720 }, frameRate: { ideal: 15, max: 24 } }
+      : { width: { ideal: 1280, max: 1920 }, height: { ideal: 720, max: 1080 } };
+
     const videoConstraints: MediaTrackConstraints = targetDeviceId
       ? {
           deviceId: { exact: targetDeviceId },
-          width: { ideal: 1280, max: 1920 },
-          height: { ideal: 720, max: 1080 },
+          ...sizeConstraints,
         }
       : {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 1280, max: 1920 },
-          height: { ideal: 720, max: 1080 },
+          ...sizeConstraints,
         };
 
     try {
@@ -396,7 +420,8 @@ export class BrowserCameraService {
       navigator.mediaDevices.removeEventListener('devicechange', this.boundDeviceChangeHandler);
       this.boundDeviceChangeHandler = null;
     }
-    await this.detector.dispose();
+    // Intentionally keep sharedDetector alive across Live <-> History route switches
+    // so the ONNX model session is never re-downloaded or re-compiled unnecessarily.
   }
 
   private handleCameraDisconnected(): void {
@@ -545,17 +570,24 @@ export class BrowserCameraService {
       };
       this.callbacks.onTracks?.(tracksPacket);
 
-      this.emitState(
-        'LIVE',
-        'CONNECTED',
-        `On-device ${this.executionProvider.toUpperCase()} inference active`,
-        tracks,
-        detections.length,
-        fps,
-        true,
-        false
-      );
-      this.emitSnapshot();
+      // Throttle React semantic store updates on mobile (~3 Hz max) while canvas
+      // still paints every completed inference immediately.
+      const nowMs = Date.now();
+      const semanticMinMs = isMobileViewport() ? 330 : 120;
+      if (this.frameSeq === 1 || nowMs - this.lastSemanticEmitMs >= semanticMinMs) {
+        this.lastSemanticEmitMs = nowMs;
+        this.emitState(
+          'LIVE',
+          'CONNECTED',
+          `On-device ${this.executionProvider.toUpperCase()} inference active`,
+          tracks,
+          detections.length,
+          fps,
+          true,
+          false
+        );
+        this.emitSnapshot();
+      }
     } catch (err) {
       console.error('[BrowserCameraService] Inference error:', err);
       this.emitState(
@@ -573,8 +605,16 @@ export class BrowserCameraService {
       this.isProcessingFrame = false;
       if (this.isMonitoring) {
         const elapsed = performance.now() - tickStart;
-        // Adaptive pacing: leave UI responsive on CPU WASM, go smooth on WebGPU
-        const minLoopMs = this.executionProvider === 'webgpu' ? 120 : 250;
+        const mobile = isMobileViewport();
+        // Adaptive pacing: keep UI scrolling/taps responsive and prevent overheating
+        const minLoopMs =
+          this.executionProvider === 'webgpu'
+            ? mobile
+              ? 160
+              : 100
+            : mobile
+            ? 350
+            : 220;
         const delay = Math.max(16, minLoopMs - elapsed);
         this.scheduleNextTick(delay);
       }

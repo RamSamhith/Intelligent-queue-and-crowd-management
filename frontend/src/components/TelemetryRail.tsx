@@ -134,7 +134,7 @@ export const TelemetryRail: React.FC<TelemetryRailProps> = ({ state }) => {
 
   return (
     <aside
-      className="w-full lg:w-80 flex flex-col border-t lg:border-t-0 lg:border-l select-none divide-y overflow-y-auto"
+      className="w-full lg:w-80 shrink-0 flex flex-col border-t lg:border-t-0 lg:border-l select-none divide-y lg:overflow-y-auto"
       style={{
         backgroundColor: 'var(--color-surface)',
         borderColor: 'var(--color-border)',
@@ -350,7 +350,7 @@ export const TelemetryRail: React.FC<TelemetryRailProps> = ({ state }) => {
       </div>
 
       {/* ── 5. QUEUE ZONE ──────────────────────────────────────────────── */}
-      <div className="p-3 sm:p-4 lg:p-5 flex items-center justify-between">
+      <div className="p-3 sm:p-4 lg:p-5 flex flex-wrap items-center justify-between gap-2">
         <span
           className="text-[10px] sm:text-[11px] font-mono font-semibold tracking-wider uppercase"
           style={{ color: 'var(--color-text-secondary)' }}

@@ -88,6 +88,42 @@ export function postprocessYolo26End2End(
   return detections;
 }
 
+const MODEL_CACHE_NAME = 'visionqueue-models-v1';
+
+/**
+ * Fetch the ONNX model using the browser Cache API when available so repeat
+ * visits, reloads, and session restarts avoid re-downloading the 9.48 MB file.
+ */
+async function fetchModelBytesCached(
+  modelUrl: string,
+  onProgress?: (msg: string) => void
+): Promise<ArrayBuffer> {
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(MODEL_CACHE_NAME);
+      const cached = await cache.match(modelUrl);
+      if (cached) {
+        onProgress?.('Loaded cached AI model — initializing runtime…');
+        return await cached.arrayBuffer();
+      }
+      const response = await fetch(modelUrl);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} while downloading ${modelUrl}`);
+      }
+      await cache.put(modelUrl, response.clone());
+      return await response.arrayBuffer();
+    } catch {
+      // Fall through to plain fetch if Cache API is blocked (e.g. private mode)
+    }
+  }
+
+  const response = await fetch(modelUrl);
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} while downloading ${modelUrl}`);
+  }
+  return await response.arrayBuffer();
+}
+
 export class BrowserPersonDetector {
   private readonly modelUrl: string;
   private readonly inputSize: number;
@@ -95,6 +131,8 @@ export class BrowserPersonDetector {
   private readonly personClassId: number;
 
   private session: ort.InferenceSession | null = null;
+  private loadPromise: Promise<ExecutionProviderName> | null = null;
+  private modelBytesCache: ArrayBuffer | null = null;
   private inputName: string = 'images';
   private outputName: string = 'output0';
   private provider: ExecutionProviderName = 'none';
@@ -132,12 +170,26 @@ export class BrowserPersonDetector {
 
   public async load(onProgress?: (msg: string) => void): Promise<ExecutionProviderName> {
     if (this.session) return this.provider;
+    if (this.loadPromise) return this.loadPromise;
 
+    this.loadPromise = this.doLoad(onProgress).finally(() => {
+      this.loadPromise = null;
+    });
+    return this.loadPromise;
+  }
+
+  private async doLoad(onProgress?: (msg: string) => void): Promise<ExecutionProviderName> {
     // Configure self-hosted WASM runtime directory
     ort.env.wasm.wasmPaths = getDefaultWasmBaseUrl();
     // Single-threaded WASM works everywhere (including GitHub Pages without COOP/COEP headers)
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.proxy = false;
+
+    if (!this.modelBytesCache) {
+      onProgress?.(`Downloading ${this.activeModelName} (cached for repeat visits)…`);
+      this.modelBytesCache = await fetchModelBytesCached(this.modelUrl, onProgress);
+    }
+    const modelBytes = this.modelBytesCache;
 
     const hasWebGPU = typeof navigator !== 'undefined' && 'gpu' in navigator;
 
@@ -149,19 +201,25 @@ export class BrowserPersonDetector {
       try {
         onProgress?.(
           ep === 'webgpu'
-            ? `Loading ${this.activeModelName} with WebGPU acceleration…`
-            : `Loading ${this.activeModelName} with WebAssembly (CPU)…`
+            ? `Initializing ${this.activeModelName} with WebGPU acceleration…`
+            : `Initializing ${this.activeModelName} with WebAssembly (CPU)…`
         );
 
-        const session = await ort.InferenceSession.create(this.modelUrl, {
-          executionProviders: [ep],
-          graphOptimizationLevel: 'all',
-        });
+        const session = await ort.InferenceSession.create(
+          new Uint8Array(modelBytes),
+          {
+            executionProviders: [ep],
+            graphOptimizationLevel: 'all',
+          }
+        );
 
         this.session = session;
         this.inputName = session.inputNames[0] ?? 'images';
         this.outputName = session.outputNames[0] ?? 'output0';
         this.provider = ep;
+
+        // Free JS copy of model weights once session is compiled in runtime memory
+        this.modelBytesCache = null;
 
         if (typeof document !== 'undefined' && !this.workCanvas) {
           this.workCanvas = document.createElement('canvas');

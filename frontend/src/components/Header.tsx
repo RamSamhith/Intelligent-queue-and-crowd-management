@@ -165,12 +165,12 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onTogg
 
   return (
     <header
-      className="h-14 border-b border-[var(--color-border)] bg-[var(--color-bg)] px-4 flex items-center justify-between select-none"
+      className="h-14 border-b border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 sm:px-4 flex items-center justify-between gap-2 select-none"
     >
       {/* ------------------------------------------------------------------ */}
       {/*  Brand & State badges                                               */}
       {/* ------------------------------------------------------------------ */}
-      <div className="flex items-center space-x-4">
+      <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
         {/* Brand */}
         <div className="flex items-center space-x-2">
           <Eye className="w-5 h-5" style={{ color: 'var(--color-observation)' }} />

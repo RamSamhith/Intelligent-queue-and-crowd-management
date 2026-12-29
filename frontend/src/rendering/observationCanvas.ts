@@ -267,7 +267,7 @@ export class ObservationCanvas {
     // Use cached container size to avoid layout thrashing
     const cssW = this.containerWidth > 0 ? this.containerWidth : (this.canvas.parentElement?.clientWidth || this.canvas.clientWidth);
     const cssH = this.containerHeight > 0 ? this.containerHeight : (this.canvas.parentElement?.clientHeight || this.canvas.clientHeight);
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
 
     if (cssW <= 0 || cssH <= 0) return;
 
@@ -328,20 +328,13 @@ export class ObservationCanvas {
         ctx.fillRect(dx, dy, dw, dh);
       }
     } else {
-      // Offline / Starting placeholder
+      // Offline / Starting background surface (status text is rendered once by CameraStateOverlay DOM)
       ctx.fillStyle = '#1E1D1B';
       const dx = fit.offX * fit.dpr;
       const dy = fit.offY * fit.dpr;
       const dw = fit.dispW * fit.dpr;
       const dh = fit.dispH * fit.dpr;
       ctx.fillRect(dx, dy, dw, dh);
-
-      ctx.fillStyle = '#8A857D';
-      ctx.font = `${Math.round(14 * fit.dpr)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const msg = this.systemState === 'STARTING' ? 'Connecting to camera feed…' : 'Camera offline';
-      ctx.fillText(msg, dx + dw / 2, dy + dh / 2);
     }
 
     // Paint tracking boxes if and only if gate permits and overlay is visible

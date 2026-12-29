@@ -116,7 +116,7 @@ export const App: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="min-h-screen h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text-primary)]"
+      className="min-h-screen lg:h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text-primary)]"
     >
       {/* Screen-reader live region */}
       <AccessibleAnnouncer />
@@ -125,7 +125,7 @@ export const App: React.FC = () => {
       <Header currentRoute={currentRoute} onNavigate={setCurrentRoute} onToggleFullscreen={handleToggleFullscreen} />
 
       {/* Primary Observation / History Screen */}
-      <div className="flex-1 flex flex-col min-h-0 relative">
+      <div className="flex-1 flex flex-col lg:min-h-0 relative">
         {currentRoute === 'live' ? <LiveView /> : <HistoryView />}
       </div>
     </div>

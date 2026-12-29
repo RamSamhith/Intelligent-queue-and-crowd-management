@@ -162,7 +162,7 @@ export const FreshnessIndicator: React.FC<FreshnessIndicatorProps> = ({
 
   return (
     <div
-      className="flex items-center space-x-2.5 text-xs font-mono px-2.5 py-1 rounded overflow-x-auto whitespace-nowrap session-strip-scroll"
+      className="max-w-full flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-mono px-2 sm:px-2.5 py-1 rounded overflow-x-auto sm:whitespace-nowrap session-strip-scroll"
       style={{
         color: 'var(--color-text-secondary)',
         backgroundColor: 'var(--color-surface)',
