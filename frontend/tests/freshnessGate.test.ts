@@ -194,4 +194,26 @@ describe('freshnessGate and track synchronization', () => {
     expect(res.canRenderBoxes).toBe(false);
     expect(res.status).toBe('NO_TRACKS');
   });
+
+  it('scales tolerance smoothly for sub-1 FPS mobile WASM inference', () => {
+    expect(calculateTolerance(0.5)).toBe(5);
+    expect(calculateTolerance(0.25)).toBe(10);
+    expect(calculateTolerance(0.1)).toBe(10); // capped at 10s
+
+    // At 0.5 FPS, a frame/track that is 3.2s old is still valid between frames
+    const res = evaluateFreshnessGate(
+      dummyFrame,
+      dummyTracks,
+      'LIVE',
+      false,
+      'sess_1',
+      'sess_1',
+      0.5,
+      1003.2
+    );
+
+    expect(res.canRenderBoxes).toBe(true);
+    expect(res.status).toBe('PASS');
+    expect(res.toleranceSec).toBe(5);
+  });
 });

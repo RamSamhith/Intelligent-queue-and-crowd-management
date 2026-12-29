@@ -104,8 +104,8 @@ export const LiveView: React.FC = () => {
         onFrame: (frame) => {
           obsCanvas.setFrame(frame);
         },
-        onTracks: (packet) => {
-          obsCanvas.setTracks(packet, semanticStore.getState()?.session_id);
+        onTracks: (packet, sessionId) => {
+          obsCanvas.setTracks(packet, sessionId ?? semanticStore.getState()?.session_id);
         },
         onLiveState: (state) => {
           semanticStore.ingest(state);

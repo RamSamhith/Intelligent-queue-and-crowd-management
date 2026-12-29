@@ -158,6 +158,31 @@ export const CameraStateOverlay: React.FC<CameraStateOverlayProps> = ({
     none: '',
   };
 
+  // Never place diagnostic/tracking status text across the center of a person's face.
+  // Keep `tracks_stale` and `no_people` anchored cleanly along the bottom edge.
+  if (spec.variant === 'tracks_stale' || spec.variant === 'no_people') {
+    return (
+      <div
+        className="absolute inset-x-0 bottom-2 z-20 flex justify-center px-2 pointer-events-none select-none"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <span
+          className="px-2.5 py-1 rounded text-[11px] font-mono tracking-wide border"
+          style={{
+            color: textColorVar[spec.variant],
+            backgroundColor: 'color-mix(in srgb, var(--color-bg) 85%, transparent)',
+            borderColor: 'var(--color-border)',
+          }}
+          role="status"
+          aria-label={spec.text}
+        >
+          {spec.text}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div
       className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none select-none"

@@ -32,9 +32,15 @@ export interface FreshnessEvaluation {
 
 /**
  * Calculates adaptive tolerance based on processing FPS.
- * tolerance = max(0.75 seconds, 2.5 / max(processing_fps, 1))
+ * - Unknown / 0 FPS defaults to 2.5s.
+ * - Positive sub-1 FPS (e.g. mobile CPU WASM at 0.3–0.8 FPS) scales smoothly
+ *   up to a 10s cap so valid live tracks aren't falsely marked STALE between frames.
+ * - High FPS (>= 3.3 FPS) floors at 0.75s.
  */
 export function calculateTolerance(processingFps: number = 0): number {
+  if (processingFps > 0 && processingFps < 1) {
+    return Math.min(10, 2.5 / Math.max(processingFps, 0.25));
+  }
   const safeFps = Math.max(processingFps, 1);
   return Math.max(0.75, 2.5 / safeFps);
 }
@@ -100,7 +106,8 @@ export function evaluateFreshnessGate(
     };
   }
 
-  if (frameAgeSec > 2.5) {
+  const maxFrameAgeSec = Math.max(2.5, toleranceSec);
+  if (frameAgeSec > maxFrameAgeSec) {
     return {
       canRenderBoxes: false,
       status: 'STALE_FRAME',

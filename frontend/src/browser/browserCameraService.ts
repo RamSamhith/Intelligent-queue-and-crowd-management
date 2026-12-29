@@ -67,7 +67,7 @@ function formatCameraError(err: unknown): string {
 
 export interface BrowserCameraServiceCallbacks {
   onFrame?: (frame: FrameDataStore | null) => void;
-  onTracks?: (packet: TracksPacket | null) => void;
+  onTracks?: (packet: TracksPacket | null, sessionId?: string) => void;
   onLiveState?: (state: LiveStatePacket) => void;
   onSnapshotChange?: (snapshot: BrowserCameraSnapshot) => void;
 }
@@ -568,7 +568,7 @@ export class BrowserCameraService {
         timestamp: nowSec,
         tracks,
       };
-      this.callbacks.onTracks?.(tracksPacket);
+      this.callbacks.onTracks?.(tracksPacket, this.sessionId ?? undefined);
 
       // Throttle React semantic store updates on mobile (~3 Hz max) while canvas
       // still paints every completed inference immediately.
