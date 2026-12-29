@@ -40,20 +40,39 @@ const ortFiles = isCloudflare
       'ort-wasm-simd-threaded.jsep.mjs',
     ];
 
+const MODEL_LFS_FALLBACK_URL =
+  process.env.MODEL_DOWNLOAD_URL ||
+  'https://media.githubusercontent.com/media/RamSamhith/Intelligent-queue-and-crowd-management/main/models/yolo26n.onnx';
+
 fs.mkdirSync(modelDstDir, { recursive: true });
 fs.mkdirSync(ortDstDir, { recursive: true });
 
-if (!fs.existsSync(modelSrc)) {
-  throw new Error(`Missing model file: ${modelSrc} (ensure Git LFS pulled models/yolo26n.onnx)`);
+let copiedLocalModel = false;
+if (fs.existsSync(modelSrc)) {
+  const modelStat = fs.statSync(modelSrc);
+  if (modelStat.size > 1024 * 1024) {
+    fs.copyFileSync(modelSrc, modelDst);
+    console.log(`Copied yolo26n.onnx (${(modelStat.size / 1024 / 1024).toFixed(2)} MB) -> public/models/`);
+    copiedLocalModel = true;
+  } else {
+    console.log(
+      `Local ${modelSrc} is ${modelStat.size} bytes (Git LFS pointer); downloading real binary from GitHub LFS media...`
+    );
+  }
 }
-const modelStat = fs.statSync(modelSrc);
-if (modelStat.size < 1024 * 1024) {
-  throw new Error(
-    `Model file ${modelSrc} is only ${modelStat.size} bytes — looks like an un-pulled Git LFS pointer.`
-  );
+
+if (!copiedLocalModel) {
+  const res = await fetch(MODEL_LFS_FALLBACK_URL, { redirect: 'follow' });
+  if (!res.ok) {
+    throw new Error(`Failed to download yolo26n.onnx from ${MODEL_LFS_FALLBACK_URL}: HTTP ${res.status}`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength < 1024 * 1024) {
+    throw new Error(`Downloaded model is unexpectedly small (${buf.byteLength} bytes).`);
+  }
+  fs.writeFileSync(modelDst, buf);
+  console.log(`Downloaded yolo26n.onnx (${(buf.byteLength / 1024 / 1024).toFixed(2)} MB) -> public/models/`);
 }
-fs.copyFileSync(modelSrc, modelDst);
-console.log(`Copied yolo26n.onnx (${(modelStat.size / 1024 / 1024).toFixed(2)} MB) -> public/models/`);
 
 // Clean stale JSEP files when building for Cloudflare Pages
 if (isCloudflare) {
