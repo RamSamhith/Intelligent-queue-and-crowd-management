@@ -21,6 +21,13 @@ export interface BrowserDetectorOptions {
   personClassId?: number;
 }
 
+// Precomputed uint8 -> float32 [0, 1] normalization LUT to eliminate ~1.2M
+// floating-point multiplications per frame during mobile preprocessing.
+const NORM_LUT = new Float32Array(256);
+for (let i = 0; i < 256; i++) {
+  NORM_LUT[i] = i / 255;
+}
+
 const DEFAULT_INPUT_SIZE = 640;
 const DEFAULT_CONF_THRESHOLD = 0.25;
 const PERSON_CLASS_ID = 0;
@@ -269,16 +276,26 @@ export class BrowserPersonDetector {
 
     const outputTensor = results[this.outputName];
     const data = outputTensor?.data as Float32Array | undefined;
-    if (!data) {
-      return { detections: [], inferenceMs };
+    const detections = data
+      ? postprocessYolo26End2End(
+          data,
+          meta,
+          this.confidenceThreshold,
+          this.personClassId
+        )
+      : [];
+
+    // Explicitly dispose ONNX output tensors (critical on mobile WebGPU to avoid GPU memory leaks)
+    for (const tensor of Object.values(results)) {
+      if (tensor && typeof (tensor as { dispose?: () => void }).dispose === 'function') {
+        try {
+          (tensor as { dispose: () => void }).dispose();
+        } catch {
+          // Ignore disposal errors
+        }
+      }
     }
 
-    const detections = postprocessYolo26End2End(
-      data,
-      meta,
-      this.confidenceThreshold,
-      this.personClassId
-    );
     return { detections, inferenceMs };
   }
 
@@ -315,14 +332,14 @@ export class BrowserPersonDetector {
     const imgData = ctx.getImageData(0, 0, size, size).data;
     const area = size * size;
     const buf = this.tensorBuffer;
-    const inv255 = 1 / 255;
+    const area2 = area * 2;
 
-    // RGBA -> RGB float32 CHW [0, 1]
+    // RGBA -> RGB float32 CHW [0, 1] using precomputed LUT
     for (let i = 0; i < area; i++) {
-      const p = i * 4;
-      buf[i] = imgData[p] * inv255;
-      buf[area + i] = imgData[p + 1] * inv255;
-      buf[2 * area + i] = imgData[p + 2] * inv255;
+      const p = i << 2;
+      buf[i] = NORM_LUT[imgData[p]];
+      buf[area + i] = NORM_LUT[imgData[p + 1]];
+      buf[area2 + i] = NORM_LUT[imgData[p + 2]];
     }
 
     return { scale, padLeft, padTop, origWidth, origHeight };

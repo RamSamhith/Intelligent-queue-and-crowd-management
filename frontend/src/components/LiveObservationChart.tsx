@@ -496,7 +496,11 @@ export const LiveObservationChart = memo<LiveObservationChartProps>(
     // ── Empty state ────────────────────────────────────────────────────────
     if (visibleSamples.length < 2) {
       return (
-        <div ref={containerRef} className={className} style={{ position: 'relative' }}>
+        <div
+          ref={containerRef}
+          className={`w-full min-w-0 overflow-hidden ${className ?? ''}`.trim()}
+          style={{ position: 'relative' }}
+        >
           {/* Header */}
           <div
             className="flex items-center justify-between px-2"
@@ -553,7 +557,11 @@ export const LiveObservationChart = memo<LiveObservationChartProps>(
 
     // ── Render ─────────────────────────────────────────────────────────────
     return (
-      <div ref={containerRef} className={className} style={{ position: 'relative' }}>
+      <div
+        ref={containerRef}
+        className={`w-full min-w-0 overflow-hidden ${className ?? ''}`.trim()}
+        style={{ position: 'relative' }}
+      >
         {/* ── Header (28px) ─────────────────────────────────────────────── */}
         <div
           className="flex items-center justify-between px-2 gap-1"

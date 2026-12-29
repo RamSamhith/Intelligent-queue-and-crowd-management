@@ -277,18 +277,12 @@ export class ObservationCanvas {
     const fit = calculateContainFit(srcW, srcH, cssW, cssH, dpr);
     this.lastFit = fit;
 
-    // Resize canvas pixel buffer only when dimensions actually change
+    // Resize canvas pixel buffer only when dimensions actually change.
+    // Let CSS classes (`w-full h-full block`) control display sizing so mobile
+    // aspect-ratio containers never get locked by stale inline pixel dimensions.
     if (this.canvas.width !== fit.canvasWidth || this.canvas.height !== fit.canvasHeight) {
       this.canvas.width = fit.canvasWidth;
       this.canvas.height = fit.canvasHeight;
-    }
-    const targetStyleW = `${cssW}px`;
-    const targetStyleH = `${cssH}px`;
-    if (this.canvas.style.width !== targetStyleW) {
-      this.canvas.style.width = targetStyleW;
-    }
-    if (this.canvas.style.height !== targetStyleH) {
-      this.canvas.style.height = targetStyleH;
     }
 
     const ctx = this.ctx;

@@ -606,7 +606,8 @@ export class BrowserCameraService {
       if (this.isMonitoring) {
         const elapsed = performance.now() - tickStart;
         const mobile = isMobileViewport();
-        // Adaptive pacing: keep UI scrolling/taps responsive and prevent overheating
+        // Adaptive pacing: give the main thread breathing room proportional to actual
+        // inference duration so slow Android devices stay responsive and cool.
         const minLoopMs =
           this.executionProvider === 'webgpu'
             ? mobile
@@ -615,7 +616,8 @@ export class BrowserCameraService {
             : mobile
             ? 350
             : 220;
-        const delay = Math.max(16, minLoopMs - elapsed);
+        const coolDownMs = mobile ? Math.min(400, Math.round(this.lastInferenceMs * 0.25)) : 16;
+        const delay = Math.max(coolDownMs, minLoopMs - elapsed);
         this.scheduleNextTick(delay);
       }
     }

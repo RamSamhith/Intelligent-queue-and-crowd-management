@@ -221,11 +221,11 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onTogg
       <nav
         role="navigation"
         aria-label="Main navigation"
-        className="flex items-center space-x-1 bg-[var(--color-surface)] p-1 rounded-md border border-[var(--color-border)]"
+        className="flex items-center space-x-1 bg-[var(--color-surface)] p-1 rounded-md border border-[var(--color-border)] shrink-0"
       >
         <button
           onClick={() => onNavigate('live')}
-          className={`px-3 py-1.5 rounded text-xs font-medium transition-colors min-h-[44px] ${
+          className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded text-xs font-medium transition-colors min-h-[36px] sm:min-h-[44px] ${
             currentRoute === 'live'
               ? 'bg-[var(--color-border)] text-[var(--color-text-primary)]'
               : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
@@ -236,7 +236,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onTogg
         </button>
         <button
           onClick={() => onNavigate('history')}
-          className={`px-3 py-1.5 rounded text-xs font-medium transition-colors min-h-[44px] ${
+          className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded text-xs font-medium transition-colors min-h-[36px] sm:min-h-[44px] ${
             currentRoute === 'history'
               ? 'bg-[var(--color-border)] text-[var(--color-text-primary)]'
               : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'

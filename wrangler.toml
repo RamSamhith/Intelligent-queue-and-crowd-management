@@ -1,0 +1,5 @@
+# Cloudflare Pages configuration (100% Free Tier)
+# Deploy output: frontend/dist (built with VITE_RUNTIME_MODE=browser VITE_BASE_PATH=/)
+name = "visionqueue"
+pages_build_output_dir = "frontend/dist"
+compatibility_date = "2026-01-01"

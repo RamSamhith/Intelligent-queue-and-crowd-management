@@ -134,7 +134,7 @@ export const TelemetryRail: React.FC<TelemetryRailProps> = ({ state }) => {
 
   return (
     <aside
-      className="w-full lg:w-80 shrink-0 flex flex-col border-t lg:border-t-0 lg:border-l select-none divide-y lg:overflow-y-auto"
+      className="block w-full lg:w-80 lg:shrink-0 lg:flex lg:flex-col border-t lg:border-t-0 lg:border-l select-none divide-y lg:overflow-y-auto relative isolate"
       style={{
         backgroundColor: 'var(--color-surface)',
         borderColor: 'var(--color-border)',

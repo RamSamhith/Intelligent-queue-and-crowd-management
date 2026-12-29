@@ -226,7 +226,7 @@ export const LiveView: React.FC = () => {
 
   return (
     <div
-      className="flex-1 flex flex-col lg:min-h-0 relative lg:overflow-hidden"
+      className="block w-full lg:flex-1 lg:flex lg:flex-col lg:min-h-0 relative lg:overflow-hidden"
       style={{ backgroundColor: 'var(--color-bg)' }}
     >
       {/* Active Alert Banners (backend) + local capacity alert */}
@@ -259,11 +259,12 @@ export const LiveView: React.FC = () => {
         </div>
       )}
 
-      {/* Main split: Camera Dominant (75-80%) + Precision Telemetry Rail */}
-      <div className="flex-1 flex flex-col lg:flex-row lg:min-h-0 relative">
+      {/* Main split: block vertical stack on mobile (<1024px) prevents any camera/graph overlap;
+          side-by-side flex layout preserved identically on desktop (>=1024px). */}
+      <div className="block w-full lg:flex-1 lg:flex lg:flex-row lg:min-h-0 relative">
         {/* Dominant Observation View (Camera dominant) */}
         <main
-          className="shrink-0 lg:shrink lg:flex-1 flex flex-col lg:min-h-0 min-w-0 relative p-3 sm:p-4"
+          className="block w-full lg:flex-1 lg:flex lg:flex-col lg:min-h-0 min-w-0 relative p-3 sm:p-4 isolate"
           style={{ backgroundColor: 'var(--color-bg)' }}
         >
           {/* Browser-mode camera selection & start/stop controls */}
@@ -307,9 +308,9 @@ export const LiveView: React.FC = () => {
             />
           </div>
 
-          {/* Canvas Viewport (contain-fit letterboxed container) */}
+          {/* Canvas Viewport (independent contained box on mobile, flex-1 on desktop) */}
           <div
-            className="aspect-[4/3] sm:aspect-video lg:aspect-auto lg:flex-1 min-h-[220px] sm:min-h-[280px] lg:min-h-[300px] w-full rounded-md overflow-hidden relative flex items-center justify-center"
+            className="w-full aspect-[4/3] sm:aspect-video lg:aspect-auto lg:flex-1 min-h-[220px] sm:min-h-[280px] lg:min-h-[300px] rounded-md overflow-hidden relative"
             style={{
               backgroundColor: 'var(--color-bg)',
               border: '1px solid var(--color-border)',

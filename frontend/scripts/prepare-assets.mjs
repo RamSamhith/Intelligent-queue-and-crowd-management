@@ -25,12 +25,20 @@ const modelDst = path.join(modelDstDir, 'yolo26n.onnx');
 const ortDistDir = path.join(frontendDir, 'node_modules', 'onnxruntime-web', 'dist');
 const ortDstDir = path.join(frontendDir, 'public', 'ort');
 
-const ortFiles = [
-  'ort-wasm-simd-threaded.wasm',
-  'ort-wasm-simd-threaded.mjs',
-  'ort-wasm-simd-threaded.jsep.wasm',
-  'ort-wasm-simd-threaded.jsep.mjs',
-];
+const isCloudflare = (process.env.DEPLOY_TARGET || '').toLowerCase() === 'cloudflare';
+const ortFiles = isCloudflare
+  ? [
+      // Cloudflare Pages enforces a 25 MiB max per static asset.
+      // ort-wasm-simd-threaded.jsep.wasm is ~28.15 MB, so skip it on Cloudflare Pages.
+      'ort-wasm-simd-threaded.wasm',
+      'ort-wasm-simd-threaded.mjs',
+    ]
+  : [
+      'ort-wasm-simd-threaded.wasm',
+      'ort-wasm-simd-threaded.mjs',
+      'ort-wasm-simd-threaded.jsep.wasm',
+      'ort-wasm-simd-threaded.jsep.mjs',
+    ];
 
 fs.mkdirSync(modelDstDir, { recursive: true });
 fs.mkdirSync(ortDstDir, { recursive: true });
@@ -46,6 +54,16 @@ if (modelStat.size < 1024 * 1024) {
 }
 fs.copyFileSync(modelSrc, modelDst);
 console.log(`Copied yolo26n.onnx (${(modelStat.size / 1024 / 1024).toFixed(2)} MB) -> public/models/`);
+
+// Clean stale JSEP files when building for Cloudflare Pages
+if (isCloudflare) {
+  for (const stale of ['ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.jsep.mjs']) {
+    const p = path.join(ortDstDir, stale);
+    if (fs.existsSync(p)) {
+      fs.unlinkSync(p);
+    }
+  }
+}
 
 for (const file of ortFiles) {
   const src = path.join(ortDistDir, file);
