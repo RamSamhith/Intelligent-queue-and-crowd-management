@@ -1,21 +1,44 @@
-# Python bytecode & cache
+﻿# Python
 __pycache__/
 *.py[cod]
-*$py.class
 .pytest_cache/
-
-# Virtual Environment
 .venv/
+.venv*/
 venv/
 env/
 
-# IDE & Editor files
+# Node.js
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and runtime data
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# Logs and generated outputs
+*.log
+reports/
+evaluation_data/
+scratch/
+live.json
+
+# IDE and operating system
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db
 *.swp
 *.swo
 
-# AI Agent scratch / local session artifacts
+# Local AI-agent and development tooling
 .claude/
 .hermes/
 .kilocode/
@@ -24,53 +47,13 @@ env/
 .kilo/
 .kiro/
 .opencode/
-certain-crater/
-nasty-nebula/
-.agents/skills/
+.agents/
+.playwright-mcp/
+.mcp.json
+skills-lock.json
+docs/superpowers/
 
-# Large local benchmark test logs and generated artifacts
-scratch/*.json
-scratch/*.csv
-scratch/*.log
-scratch/*.mp4
-scratch/*.md
-scratch/*.py
-scratch/eval_output*/
-scratch/eval_compare*/
-scratch/eval_videos/
-scratch/eval_data/
-scratch/eval_results/
-scratch/real_queue_validation/
-scratch/soak_results*
-scratch/pipeline_execution.log
-scratch/__pycache__/
-
-# Datasets (large, not versioned)
-datasets/
-
-# Training runs and outputs
-runs/
-*.pt
-
-# Generated reports
-reports/
-
-# Local database files
-*.db
-*.db-wal
-*.db-shm
-
-# Environment files
-.env
-.env.local
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Local verification virtual environment
-.venv_fresh/
-
-# Frontend build & dependencies
-frontend/node_modules/
-frontend/dist/
+# Local audit and helper files
+/1
+BACKEND_FORENSIC_AUDIT.md
+make_pets_json.py

@@ -8,7 +8,7 @@ Local-first, single-camera intelligent queue and crowd management system using r
 - Multi-object tracking via ByteTrack with Kalman filter state estimation
 - Detection quality filtering to reject false positives (tiny edge-clipped low-confidence detections)
 - Instantaneous validated people count (`counts.current`)
-- Cumulative distinct track instances (`counts.track_instances`) — diagnostic, not unique humans
+- Cumulative distinct track instances (`counts.track_instances`) â€” diagnostic, not unique humans
 - Entry/exit counting via virtual line crossings
 - Peak occupancy tracking
 - Debounced crowd state classification (LOW / MODERATE / HIGH / CRITICAL)
@@ -22,7 +22,7 @@ Local-first, single-camera intelligent queue and crowd management system using r
 
 ## Why VisionQueue Exists
 
-Physical spaces — lobbies, retail stores, transit hubs, event venues — need real-time visibility into queue length, crowd density, and occupancy. VisionQueue provides this from a single camera without cloud inference, keeping all processing local for latency, privacy, and cost reasons.
+Physical spaces â€” lobbies, retail stores, transit hubs, event venues â€” need real-time visibility into queue length, crowd density, and occupancy. VisionQueue provides this from a single camera without cloud inference, keeping all processing local for latency, privacy, and cost reasons.
 
 ## Architecture
 
@@ -76,9 +76,9 @@ Camera / Video Source
 - Web Audio API (alert notification sounds)
 
 **Models:**
-- `models/yolo26m.onnx` — default YOLO26m (COCO baseline)
-- `models/yolo26m_crowd.onnx` — alternative crowd-optimized variant
-- `models/face_detection_yunet_2023mar.onnx` — face presence detection (optional)
+- `models/yolo26m.onnx` â€” default YOLO26m (COCO baseline)
+- `models/yolo26m_crowd.onnx` â€” alternative crowd-optimized variant
+- `models/face_detection_yunet_2023mar.onnx` â€” face presence detection (optional)
 
 ## Requirements
 
@@ -314,48 +314,48 @@ npm run build     # tsc && vite build
 
 ```
 intelligent-queue-and-crowd-management/
-├── run.py                          # Application launcher
-├── requirements.txt                # Python dependencies
-├── models/                         # ONNX model files
-│   ├── yolo26m.onnx               # Default person detector
-│   ├── yolo26m_crowd.onnx         # Crowd-optimized variant
-│   └── face_detection_yunet_2023mar.onnx
-├── visionqueue/                    # Backend Python package
-│   ├── api/                        # FastAPI REST + WebSocket
-│   ├── camera/                     # Camera capture (OpenCV)
-│   ├── detection/                  # YOLO26m detector + quality filter
-│   ├── tracking/                   # ByteTrack + Kalman filter
-│   ├── counting/                   # Occupancy, line crossing, sessions
-│   ├── analytics/                  # Crowd + scene analytics
-│   ├── alerts/                     # Alert engine + debouncer
-│   ├── reliability/                # System health watchdog
-│   ├── roi/                        # Region of interest
-│   ├── persistence/                # SQLite database + repository
-│   ├── evaluation/                 # Evaluation framework
-│   └── viewer/                     # OpenCV operator display
-├── frontend/                       # React + TypeScript dashboard
-│   ├── src/
-│   │   ├── app/                    # App shell + entry point
-│   │   ├── components/             # UI components
-│   │   ├── hooks/                  # React hooks
-│   │   ├── queries/                # TanStack Query definitions
-│   │   ├── rendering/              # Canvas rendering engine
-│   │   ├── state/                  # Zustand stores + logic
-│   │   ├── transport/              # WebSocket + frame polling
-│   │   ├── types/                  # TypeScript contracts
-│   │   └── styles/                 # Tailwind CSS
-│   ├── tests/                      # Frontend test suite
-│   ├── package.json
-│   ├── vite.config.ts
-│   └── tsconfig.json
-├── tests/                          # Backend test suite
-├── docs/                           # Project documentation
-└── scratch/                        # Development tools (not for production)
+â”œâ”€â”€ run.py                          # Application launcher
+â”œâ”€â”€ requirements.txt                # Python dependencies
+â”œâ”€â”€ models/                         # ONNX model files
+â”‚   â”œâ”€â”€ yolo26m.onnx               # Default person detector
+â”‚   â”œâ”€â”€ yolo26m_crowd.onnx         # Crowd-optimized variant
+â”‚   â””â”€â”€ face_detection_yunet_2023mar.onnx
+â”œâ”€â”€ visionqueue/                    # Backend Python package
+â”‚   â”œâ”€â”€ api/                        # FastAPI REST + WebSocket
+â”‚   â”œâ”€â”€ camera/                     # Camera capture (OpenCV)
+â”‚   â”œâ”€â”€ detection/                  # YOLO26m detector + quality filter
+â”‚   â”œâ”€â”€ tracking/                   # ByteTrack + Kalman filter
+â”‚   â”œâ”€â”€ counting/                   # Occupancy, line crossing, sessions
+â”‚   â”œâ”€â”€ analytics/                  # Crowd + scene analytics
+â”‚   â”œâ”€â”€ alerts/                     # Alert engine + debouncer
+â”‚   â”œâ”€â”€ reliability/                # System health watchdog
+â”‚   â”œâ”€â”€ roi/                        # Region of interest
+â”‚   â”œâ”€â”€ persistence/                # SQLite database + repository
+â”‚   â”œâ”€â”€ evaluation/                 # Evaluation framework
+â”‚   â””â”€â”€ viewer/                     # OpenCV operator display
+â”œâ”€â”€ frontend/                       # React + TypeScript dashboard
+â”‚   â”œâ”€â”€ src/
+â”‚   â”‚   â”œâ”€â”€ app/                    # App shell + entry point
+â”‚   â”‚   â”œâ”€â”€ components/             # UI components
+â”‚   â”‚   â”œâ”€â”€ hooks/                  # React hooks
+â”‚   â”‚   â”œâ”€â”€ queries/                # TanStack Query definitions
+â”‚   â”‚   â”œâ”€â”€ rendering/              # Canvas rendering engine
+â”‚   â”‚   â”œâ”€â”€ state/                  # Zustand stores + logic
+â”‚   â”‚   â”œâ”€â”€ transport/              # WebSocket + frame polling
+â”‚   â”‚   â”œâ”€â”€ types/                  # TypeScript contracts
+â”‚   â”‚   â””â”€â”€ styles/                 # Tailwind CSS
+â”‚   â”œâ”€â”€ tests/                      # Frontend test suite
+â”‚   â”œâ”€â”€ package.json
+â”‚   â”œâ”€â”€ vite.config.ts
+â”‚   â””â”€â”€ tsconfig.json
+â”œâ”€â”€ tests/                          # Backend test suite
+â”œâ”€â”€ docs/                           # Project documentation
+â””â”€â”€ scratch/                        # Development tools (not for production)
 ```
 
 ## Privacy
 
-VisionQueue processes all video locally. No frames, detections, or analytics are sent to external servers. The system uses anonymous track IDs — no biometric identification, face recognition, or personal data is collected. The SQLite database remains on the local machine.
+VisionQueue processes all video locally. No frames, detections, or analytics are sent to external servers. The system uses anonymous track IDs â€” no biometric identification, face recognition, or personal data is collected. The SQLite database remains on the local machine.
 
 ## Limitations
 
@@ -396,7 +396,7 @@ Click anywhere on the page to enable audio context, then alert sounds will play.
 
 ## License
 
-See repository for license information.
+This project is licensed under the [MIT License](LICENSE). Third-party dependencies and pretrained model files may have separate licensing terms.
 
 ## Contributing
 
@@ -408,4 +408,4 @@ See repository for license information.
 
 ## Current Status
 
-V1.0.0 — Core pipeline operational: detection, tracking, counting, crowd analytics, alerts, persistence, REST/WebSocket API, and React frontend dashboard.
+V1.0.0 â€” Core pipeline operational: detection, tracking, counting, crowd analytics, alerts, persistence, REST/WebSocket API, and React frontend dashboard.
