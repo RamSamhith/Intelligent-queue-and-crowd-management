@@ -20,6 +20,8 @@ import {
   EventRecord,
   AlertHistoryRecord,
 } from '../types/contracts';
+import { isBrowserMode } from '../browser/runtimeMode';
+import { localBrowserHistory } from '../browser/sessionStorage';
 
 /** Default bound for every History REST request (ms). */
 export const HISTORY_REQUEST_TIMEOUT_MS = 10_000;
@@ -148,12 +150,16 @@ export async function fetchHistoryJson<T>(
 export function useSessionsQuery(limit: number = 50) {
   return useQuery<SessionRecord[]>({
     queryKey: ['sessions', limit],
-    queryFn: ({ signal }) =>
-      fetchHistoryJson<SessionRecord[]>(
+    queryFn: ({ signal }) => {
+      if (isBrowserMode()) {
+        return Promise.resolve(localBrowserHistory.getSessions(limit));
+      }
+      return fetchHistoryJson<SessionRecord[]>(
         `/api/v1/sessions?limit=${limit}`,
         signal
-      ),
-    staleTime: 30000,
+      );
+    },
+    staleTime: isBrowserMode() ? 2000 : 30000,
   });
 }
 
@@ -162,13 +168,16 @@ export function useHistoryQuery(sessionId: string | null, limit: number = 300) {
     queryKey: ['history', sessionId, limit],
     queryFn: ({ signal }) => {
       if (!sessionId) return Promise.resolve([]);
+      if (isBrowserMode()) {
+        return Promise.resolve(localBrowserHistory.getHistory(sessionId, limit));
+      }
       return fetchHistoryJson<MeasurementHistoryRecord[]>(
         `/api/v1/history?session_id=${sessionId}&limit=${limit}`,
         signal
       );
     },
     enabled: Boolean(sessionId),
-    staleTime: 60000,
+    staleTime: isBrowserMode() ? 2000 : 60000,
   });
 }
 
@@ -177,13 +186,16 @@ export function useEventsQuery(sessionId: string | null, limit: number = 100) {
     queryKey: ['history_events', sessionId, limit],
     queryFn: ({ signal }) => {
       if (!sessionId) return Promise.resolve([]);
+      if (isBrowserMode()) {
+        return Promise.resolve(localBrowserHistory.getEvents(sessionId, limit));
+      }
       return fetchHistoryJson<EventRecord[]>(
         `/api/v1/history/events?session_id=${sessionId}&limit=${limit}`,
         signal
       );
     },
     enabled: Boolean(sessionId),
-    staleTime: 60000,
+    staleTime: isBrowserMode() ? 2000 : 60000,
   });
 }
 
@@ -195,12 +207,15 @@ export function useAlertsHistoryQuery(
     queryKey: ['history_alerts', sessionId, limit],
     queryFn: ({ signal }) => {
       if (!sessionId) return Promise.resolve([]);
+      if (isBrowserMode()) {
+        return Promise.resolve(localBrowserHistory.getAlerts(sessionId, limit));
+      }
       return fetchHistoryJson<AlertHistoryRecord[]>(
         `/api/v1/history/alerts?session_id=${sessionId}&limit=${limit}`,
         signal
       );
     },
     enabled: Boolean(sessionId),
-    staleTime: 60000,
+    staleTime: isBrowserMode() ? 2000 : 60000,
   });
 }

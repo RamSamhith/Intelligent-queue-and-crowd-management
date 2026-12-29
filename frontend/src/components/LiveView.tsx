@@ -17,8 +17,12 @@ import { ObservationCanvas } from '../rendering/observationCanvas';
 import { FramePoller } from '../transport/framePoller';
 import { TrackSocket } from '../transport/trackSocket';
 import { LiveSocket } from '../transport/liveSocket';
+import { BrowserCameraService } from '../browser/browserCameraService';
+import { isBrowserMode } from '../browser/runtimeMode';
+import { BrowserCameraSnapshot } from '../browser/types';
 import { useSemanticState, semanticStore } from '../state/semanticStore';
 import { useUiStore } from '../state/uiStore';
+import { BrowserCameraControls } from './BrowserCameraControls';
 import { FreshnessIndicator } from './FreshnessIndicator';
 import { AlertRail } from './AlertRail';
 import { CapacityAlertBanner } from './CapacityAlertBanner';
@@ -27,22 +31,41 @@ import { DiagnosticsDrawer } from './DiagnosticsDrawer';
 import { CameraStateOverlay } from './CameraStateOverlay';
 import { useAlertSound } from '../hooks/useAlertSound';
 
+const INITIAL_BROWSER_SNAPSHOT: BrowserCameraSnapshot = {
+  phase: 'idle',
+  statusMessage: 'Ready — select a camera and click Start Monitoring.',
+  errorMessage: null,
+  executionProvider: 'none',
+  activeModel: 'yolo26n.onnx',
+  devices: [],
+  selectedDeviceId: '',
+  isMonitoring: false,
+  confidenceThreshold: 0.25,
+  sessionId: null,
+  lastInferenceMs: 0,
+  framesProcessed: 0,
+};
+
 export const LiveView: React.FC = () => {
   useAlertSound();
+
+  const browserMode = isBrowserMode();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const obsCanvasRef = useRef<ObservationCanvas | null>(null);
   const framePollerRef = useRef<FramePoller | null>(null);
   const trackSocketRef = useRef<TrackSocket | null>(null);
   const liveSocketRef = useRef<LiveSocket | null>(null);
+  const browserServiceRef = useRef<BrowserCameraService | null>(null);
 
   const semanticState = useSemanticState();
-  const { selectedTrackId, setSelectedTrackId, isOverlayVisible } = useUiStore();
+  const { selectedTrackId, setSelectedTrackId, isOverlayVisible, capacityLimit } = useUiStore();
 
   const wsLiveConnectedRef = useRef<boolean>(false);
   const wsTracksConnectedRef = useRef<boolean>(false);
   const [wsLiveConnected, setWsLiveConnected] = useState<boolean>(false);
   const [wsTracksConnected, setWsTracksConnected] = useState<boolean>(false);
+  const [browserSnapshot, setBrowserSnapshot] = useState<BrowserCameraSnapshot>(INITIAL_BROWSER_SNAPSHOT);
 
   // Low-frequency aria-label updater (<= 1Hz) directly on DOM
   const lastAriaUpdateRef = useRef<number>(0);
@@ -75,6 +98,34 @@ export const LiveView: React.FC = () => {
     obsCanvasRef.current = obsCanvas;
     obsCanvas.start();
 
+    if (browserMode) {
+      // Browser Mode: run ONNX Runtime Web + ByteTrack + Analytics locally on visitor's camera
+      const svc = new BrowserCameraService({
+        onFrame: (frame) => {
+          obsCanvas.setFrame(frame);
+        },
+        onTracks: (packet) => {
+          obsCanvas.setTracks(packet, semanticStore.getState()?.session_id);
+        },
+        onLiveState: (state) => {
+          semanticStore.ingest(state);
+        },
+        onSnapshotChange: (snap) => {
+          setBrowserSnapshot(snap);
+        },
+      });
+      svc.setCapacity(useUiStore.getState().capacityLimit);
+      browserServiceRef.current = svc;
+      void svc.refreshDevices();
+
+      return () => {
+        obsCanvas.stop();
+        void svc.dispose();
+        browserServiceRef.current = null;
+      };
+    }
+
+    // Backend Mode (local python run.py): unchanged 3-lane transport
     // 2. Initialize Lane 1: Frame Poller (mutable buffer, never in React state)
     const poller = new FramePoller({
       endpoint: '/api/v1/frame',
@@ -125,7 +176,14 @@ export const LiveView: React.FC = () => {
       trackSocket.disconnect();
       liveSocket.disconnect();
     };
-  }, [setSelectedTrackId]);
+  }, [browserMode, setSelectedTrackId]);
+
+  // Keep browser analytics capacity synced with operator capacity preference
+  useEffect(() => {
+    if (browserMode && browserServiceRef.current) {
+      browserServiceRef.current.setCapacity(capacityLimit);
+    }
+  }, [browserMode, capacityLimit]);
 
   // Sync semantic context into canvas renderer
   useEffect(() => {
@@ -138,7 +196,9 @@ export const LiveView: React.FC = () => {
       );
 
       // Low frequency direct DOM ARIA update (<= 1Hz)
-      const currentFrame = framePollerRef.current?.getLatestFrame();
+      const currentFrame = browserMode
+        ? browserServiceRef.current?.getLatestFrame()
+        : framePollerRef.current?.getLatestFrame();
       const frameAge = currentFrame
         ? Math.max(0, Date.now() / 1000 - currentFrame.captureTs)
         : Infinity;
@@ -148,7 +208,7 @@ export const LiveView: React.FC = () => {
         frameAge
       );
     }
-  }, [semanticState, updateAriaLabel]);
+  }, [browserMode, semanticState, updateAriaLabel]);
 
   // Sync selected track from UI store to Canvas
   useEffect(() => {
@@ -173,8 +233,8 @@ export const LiveView: React.FC = () => {
       {semanticState && <AlertRail alerts={semanticState.alerts} />}
       <CapacityAlertBanner />
 
-      {/* Quiet transport disconnection strip — only shown when backend is known-live but WS dropped */}
-      {semanticState && (!wsLiveConnected || !wsTracksConnected) && (
+      {/* Quiet transport disconnection strip — only shown in backend mode when backend is known-live but WS dropped */}
+      {!browserMode && semanticState && (!wsLiveConnected || !wsTracksConnected) && (
         <div
           className="px-4 py-1 flex items-center space-x-2 text-[11px] font-mono"
           style={{
@@ -206,6 +266,18 @@ export const LiveView: React.FC = () => {
           className="flex-1 flex flex-col min-h-0 min-w-0 relative p-3 sm:p-4"
           style={{ backgroundColor: 'var(--color-bg)' }}
         >
+          {/* Browser-mode camera selection & start/stop controls */}
+          {browserMode && (
+            <BrowserCameraControls
+              snapshot={browserSnapshot}
+              onStart={() => void browserServiceRef.current?.startMonitoring()}
+              onStop={() => browserServiceRef.current?.stopMonitoring()}
+              onReset={() => browserServiceRef.current?.resetSession()}
+              onSelectDevice={(id) => void browserServiceRef.current?.setSelectedDeviceId(id)}
+              onRefreshDevices={() => void browserServiceRef.current?.refreshDevices()}
+            />
+          )}
+
           {/* Observation View Status Bar */}
           <div className="flex items-center justify-between pb-2 sm:pb-3 select-none">
             <div className="flex items-center space-x-2.5">
@@ -217,13 +289,15 @@ export const LiveView: React.FC = () => {
                   ? `Session ${semanticState.session_id.slice(0, 8)}`
                   : 'Observation'}
               </span>
-              {/* Subtle camera context: single-camera V1 source + backend camera state */}
+              {/* Subtle camera context: single-camera V1 source + camera state */}
               <span
                 className="text-[10px] font-mono tracking-wider uppercase hidden sm:inline"
                 style={{ color: 'var(--color-text-muted)' }}
                 aria-label={`Camera 01, ${semanticState?.camera_state ?? 'unknown'}`}
               >
-                CAM 01 · {semanticState?.camera_state ?? '—'}
+                {browserMode
+                  ? `BROWSER CAM · ${semanticState?.camera_state ?? 'IDLE'}`
+                  : `CAM 01 · ${semanticState?.camera_state ?? '—'}`}
               </span>
             </div>
             <FreshnessIndicator
@@ -266,18 +340,32 @@ export const LiveView: React.FC = () => {
 
       {/* Diagnostics Slide-over Drawer */}
       <DiagnosticsDrawer
-        getLatestFrame={() => framePollerRef.current?.getLatestFrame() ?? null}
+        getLatestFrame={() =>
+          browserMode
+            ? browserServiceRef.current?.getLatestFrame() ?? null
+            : framePollerRef.current?.getLatestFrame() ?? null
+        }
         getFreshnessEval={() => obsCanvasRef.current?.getLatestEvaluation() ?? null}
         getDiagnosticsMetrics={() => ({
           lastPaintDurationMs: obsCanvasRef.current?.lastPaintDurationMs ?? 0,
           paintCount: obsCanvasRef.current?.paintCount ?? 0,
-          acceptedFramesCount: framePollerRef.current?.acceptedFramesCount ?? 0,
+          acceptedFramesCount: browserMode
+            ? browserSnapshot.framesProcessed
+            : framePollerRef.current?.acceptedFramesCount ?? 0,
           discardedFramesCount: framePollerRef.current?.discardedFramesCount ?? 0,
-          tracksPacketsCount: trackSocketRef.current?.packetsReceivedCount ?? 0,
-          livePacketsCount: liveSocketRef.current?.packetsReceivedCount ?? 0,
+          tracksPacketsCount: browserMode
+            ? browserSnapshot.framesProcessed
+            : trackSocketRef.current?.packetsReceivedCount ?? 0,
+          livePacketsCount: browserMode
+            ? browserSnapshot.framesProcessed
+            : liveSocketRef.current?.packetsReceivedCount ?? 0,
         })}
-        isWsLiveConnected={() => wsLiveConnectedRef.current}
-        isWsTracksConnected={() => wsTracksConnectedRef.current}
+        isWsLiveConnected={() =>
+          browserMode ? browserSnapshot.isMonitoring : wsLiveConnectedRef.current
+        }
+        isWsTracksConnected={() =>
+          browserMode ? browserSnapshot.isMonitoring : wsTracksConnectedRef.current
+        }
       />
     </div>
   );
