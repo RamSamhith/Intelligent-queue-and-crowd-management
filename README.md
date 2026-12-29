@@ -6,14 +6,15 @@ Local-first, single-camera intelligent queue and crowd management system using r
 
 Visitors can use VisionQueue directly in a modern desktop or mobile browser without installing Python, creating an account, or running a local server:
 
-- **URL:** `https://ramsamhith.github.io/Intelligent-queue-and-crowd-management/` *(deployed automatically via `.github/workflows/deploy-pages.yml`)*
+- **Primary URL:** **https://visionqueue.pages.dev/** *(Cloudflare Pages Free, root-hosted HTTPS CDN)*
+- **Fallback URL:** `https://ramsamhith.github.io/Intelligent-queue-and-crowd-management/` *(GitHub Pages, deployed automatically via `.github/workflows/deploy-pages.yml`)*
 - **How it works:**
-  1. Open the URL and click **Start Monitoring**.
+  1. Open **https://visionqueue.pages.dev/** and click **Start Monitoring**.
   2. Grant browser camera permission and optionally pick a camera device.
-  3. VisionQueue loads the real `yolo26n.onnx` (9.48 MB) end-to-end person detector in your browser using **ONNX Runtime Web** (**WebGPU** acceleration when available, automatic **WebAssembly** fallback).
+  3. VisionQueue loads the real `yolo26n.onnx` (9.48 MB) end-to-end person detector in your browser using **ONNX Runtime Web** (**WebGPU** acceleration when available, automatic **WebAssembly** fallback). Model and WASM assets are cached immutably via CDN headers and the browser Cache API.
   4. Multi-object tracking (**ByteTrack**), occupancy, debounced crowd levels, alerts, and local session history run completely on-device inside your browser tab.
 - **Privacy & Isolation:** Video frames are processed strictly in your browser memory and are **never** uploaded to any server or stored permanently. Each browser tab has an isolated session ID and local history (`localStorage`, derived metrics only, bounded retention).
-- **Local vs. Public Mode:** The public build sets `VITE_RUNTIME_MODE=browser` and `VITE_BASE_PATH=/Intelligent-queue-and-crowd-management/`. Local development (`npm run dev` with `python run.py`) defaults to `backend` mode unchanged.
+- **Local vs. Public Mode:** Public builds set `VITE_RUNTIME_MODE=browser` (`VITE_BASE_PATH=/` for Cloudflare Pages, `VITE_BASE_PATH=/Intelligent-queue-and-crowd-management/` for GitHub Pages). Local development (`npm run dev` with `python run.py`) defaults to `backend` mode unchanged.
 - **Limitations on free browser hosting:**
   - Uses `yolo26n.onnx` (9.48 MB) instead of `yolo26m.onnx` (78 MB) for fast initial download and smooth browser performance.
   - Virtual line-crossing entry/exit counters and YuNet face detection remain local-backend features.
@@ -22,9 +23,14 @@ Visitors can use VisionQueue directly in a modern desktop or mobile browser with
 
 ### Deploying the Public Web App (Free Tier)
 
-1. In GitHub repository **Settings → Pages**, set **Source** to **GitHub Actions**.
-2. Push to `main` (or trigger **Deploy VisionQueue to GitHub Pages** manually in the Actions tab).
-3. The workflow checks out the repository with Git LFS (`lfs: true`), runs frontend tests, copies `models/yolo26n.onnx` and `onnxruntime-web` WASM assets via `npm run build:web`, and deploys `frontend/dist` to GitHub Pages over HTTPS.
+- **Cloudflare Pages (Primary — `https://visionqueue.pages.dev/`):**
+  - Build command: `npm run build:cloudflare` (with root `frontend`, `DEPLOY_TARGET=cloudflare`, `VITE_RUNTIME_MODE=browser`, `VITE_BASE_PATH=/`, `NODE_VERSION=22`)
+  - Output directory: `frontend/dist` (configured in `wrangler.toml`, security & immutable cache headers in `frontend/public/_headers`)
+  - Manual/CLI deploy: `npx wrangler pages deploy frontend/dist --project-name=visionqueue --branch=main`
+- **GitHub Pages (Fallback):**
+  1. In GitHub repository **Settings → Pages**, set **Source** to **GitHub Actions**.
+  2. Push to `main` (or trigger **Deploy VisionQueue to GitHub Pages** manually in the Actions tab).
+  3. The workflow checks out the repository with Git LFS (`lfs: true`), runs frontend tests, copies `models/yolo26n.onnx` and `onnxruntime-web` WASM assets via `npm run build:web`, and deploys `frontend/dist` to GitHub Pages over HTTPS.
 
 ## What VisionQueue Does (Local Full Stack)
 
