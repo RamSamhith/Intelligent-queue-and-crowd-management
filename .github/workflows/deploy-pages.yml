@@ -23,10 +23,14 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - name: Checkout repository with Git LFS
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
+
+      - name: Pull yolo26n.onnx from Git LFS
+        working-directory: .
+        run: git lfs pull --include="models/yolo26n.onnx" --exclude=""
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
